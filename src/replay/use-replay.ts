@@ -1,8 +1,17 @@
-import { useCallback, useRef } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import type { TargetedPointerEvent } from "preact";
 import { getReplayAttempts, openTrafficTool, replayTraffic } from "../api/traffic";
 import { requiresSensitiveHostConfirmation } from "../proxy";
 import type { PluginHost, ReplayAttempt, ReplayResult } from "../types";
+import {
+  collectDirtyReplayDrafts,
+  isReplayDirty,
+  readReplayViewState,
+  VIEW_STATE_VERSION,
+  writeHostState,
+  type RegisterSerializer,
+  type ReplayViewState,
+} from "../view-state";
 import { replayFeedback } from "./feedback";
 import { useReplayEvents, useReplayLayout, useReplayResult, useReplaySource } from "./replay-effects";
 import { useReplayState, type ReplayConfirmation, type ReplayState } from "./replay-state";
@@ -10,6 +19,7 @@ import { replayScheme, replayTargetError } from "./target";
 
 const MIN_PANE_PERCENT = 25;
 const MAX_PANE_PERCENT = 75;
+const STATE_OVERFLOW_MESSAGE = "当前未发送的重放草稿超出临时保存上限，已暂停后台自动回收；请发送或清理草稿。";
 
 /** Append the response attempt when replay history does not already contain it. */
 export function replayResponseHistory(history: ReplayAttempt[], response: ReplayResult) {
@@ -169,9 +179,53 @@ async function openReplayResult(host: PluginHost, state: ReplayState) {
   } catch (reason) { state.setError(`打开结果流量失败：${String(reason)}`); }
 }
 
+function buildReplaySnapshot(flowId: string, state: ReplayState): { snapshot: ReplayViewState; dirty: boolean } | undefined {
+  if (!state.hydratedRef.current) {
+    return state.pendingRestoreRef.current
+      ? { snapshot: state.pendingRestoreRef.current, dirty: true }
+      : undefined;
+  }
+  const activeKey = state.selectedId ?? "draft";
+  const drafts = new Map(state.drafts.current);
+  drafts.set(activeKey, state.rawRequest);
+  const dirtyDrafts = collectDirtyReplayDrafts({
+    drafts,
+    attempts: state.attemptsRef.current,
+    sourceRaw: state.sourceBaselineRef.current.raw,
+  });
+  const selectedAttempt = state.attemptsRef.current.find((item) => item.id === state.selectedId);
+  const dirty = isReplayDirty({
+    dirtyDrafts,
+    selectedAttempt,
+    sourceBaseline: state.sourceBaselineRef.current,
+    current: {
+      rawRequest: state.rawRequest,
+      scheme: state.scheme,
+      targetHost: state.targetHost,
+      targetPort: state.targetPort,
+    },
+  });
+  const baseRaw = selectedAttempt?.request_raw ?? state.sourceBaselineRef.current.raw;
+  const snapshot: ReplayViewState = {
+    version: VIEW_STATE_VERSION,
+    kind: "replay",
+    flowId,
+    selectedAttemptId: state.selectedId,
+    ...(state.rawRequest !== baseRaw ? { rawDraft: state.rawRequest } : {}),
+    draftsByAttemptId: dirtyDrafts,
+    scheme: state.scheme,
+    targetHost: state.targetHost,
+    portText: String(state.targetPort),
+    connOpen: state.connectionOpen,
+    requestSize: state.panePercent,
+  };
+  return { snapshot, dirty };
+}
+
 /** Compose replay loading, editing, submission, history, and layout state. */
-export function useReplay(host: PluginHost, flowId: string, visible: boolean) {
-  const state = useReplayState();
+export function useReplay(host: PluginHost, flowId: string, visible: boolean, registerSerializer?: RegisterSerializer) {
+  const initialState = useMemo(() => readReplayViewState(host, flowId), [flowId, host]);
+  const state = useReplayState(initialState);
   const selected = state.attempts.find((attempt) => attempt.id === state.selectedId) ?? null;
   const selectedIndex = state.attempts.findIndex((attempt) => attempt.id === state.selectedId);
   const refreshHistory = useReplayHistory({ host, flowId, state });
@@ -179,6 +233,30 @@ export function useReplay(host: PluginHost, flowId: string, visible: boolean) {
   useReplayResult({ host, resultId: selected?.result_flow_id, state });
   useReplayLayout(state);
   useReplayEvents({ host, visible, refreshHistory, setHistoryError: state.setHistoryError });
+
+  const serializeRef = useRef<() => { snapshot: ReplayViewState; dirty: boolean } | undefined>(() => buildReplaySnapshot(flowId, state));
+  serializeRef.current = () => buildReplaySnapshot(flowId, state);
+  useEffect(() => {
+    registerSerializer?.(() => serializeRef.current()?.snapshot);
+    return () => registerSerializer?.(undefined);
+  }, [registerSerializer]);
+  useEffect(() => {
+    const packed = serializeRef.current();
+    if (!packed) return;
+    writeHostState(host, packed.snapshot, packed.dirty);
+    if (!packed.dirty) state.setOverflowNotice(undefined);
+  }, [host, flowId, state.rawRequest, state.scheme, state.targetHost, state.targetPort, state.selectedId, state.connectionOpen, state.panePercent, state.attempts]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStateError = (event: Event) => {
+      const detail = (event as CustomEvent<{ error?: string }>).detail;
+      const reason = typeof detail?.error === "string" && detail.error ? `（${detail.error}）` : "";
+      state.setOverflowNotice(`${STATE_OVERFLOW_MESSAGE}${reason}`);
+    };
+    window.addEventListener("xsec-plugin-state-error", onStateError);
+    return () => window.removeEventListener("xsec-plugin-state-error", onStateError);
+  }, []);
+
   const selectAttempt = (index: number) => {
     const attempt = state.attempts[index]; if (!attempt) return;
     state.drafts.current.set(state.selectedId ?? "draft", state.rawRequest);

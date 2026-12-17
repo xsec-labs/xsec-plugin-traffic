@@ -1,5 +1,6 @@
 import { flowSnapshot, requestRaw, responseRaw } from "../proxy";
 import type { PluginHost, TrafficDetail, WorkspaceToolContext } from "../types";
+import type { RegisterSerializer } from "../view-state";
 import { Icon } from "../ui/icon";
 import { Button, EmptyState, IconButton, Notice, Spinner } from "../ui/primitives";
 import { FilterDialog } from "./filter-dialog";
@@ -64,7 +65,7 @@ function TrafficTableArea({ model }: { model: WorkbenchModel }) {
     const empty = model.activeFilters ? "没有符合筛选条件的流量" : "当前会话暂无抓包流量";
     return <div className="traffic-table-wrap"><EmptyState>{empty}</EmptyState></div>;
   }
-  return <div className="traffic-table-wrap"><FlowTable rows={model.rows} page={model.page} selectedId={model.selectedId} onSelect={model.setSelectedId} onOpen={model.openDetail} /></div>;
+  return <div ref={model.tableWrapRef} className="traffic-table-wrap" onScroll={model.handleTableScroll}><FlowTable rows={model.rows} page={model.page} selectedId={model.selectedId} onSelect={model.setSelectedId} onOpen={model.openDetail} /></div>;
 }
 
 /** Render the selected traffic component. */
@@ -95,10 +96,14 @@ function DetailLoading({ loading }: { loading: boolean }) {
 }
 
 /** Render the detail messages component. */
-function DetailMessages({ selected }: { selected: TrafficDetail | null | undefined }) {
+function DetailMessages({ model }: { model: WorkbenchModel }) {
+  const selected = model.selectedDetail;
   if (!selected) return null;
   const snapshot = flowSnapshot(selected.payload);
-  return <><MessagePane title="Request" section={snapshot.request} raw={requestRaw(selected)} /><MessagePane title="Response" section={snapshot.response} raw={responseRaw(selected)} /></>;
+  return <>
+    <MessagePane title="Request" section={snapshot.request} raw={requestRaw(selected)} mode={model.paneTabs.request} onModeChange={(mode) => model.setPaneMode("request", mode)} />
+    <MessagePane title="Response" section={snapshot.response} raw={responseRaw(selected)} mode={model.paneTabs.response} onModeChange={(mode) => model.setPaneMode("response", mode)} />
+  </>;
 }
 
 /** Render the detail empty component. */
@@ -110,7 +115,7 @@ function DetailEmpty({ model }: { model: WorkbenchModel }) {
 
 /** Render the detail area component. */
 function DetailArea({ model }: { model: WorkbenchModel }) {
-  return <div className="traffic-message-grid"><DetailLoading loading={model.detailLoading} /><DetailMessages selected={model.selectedDetail} /><DetailEmpty model={model} /></div>;
+  return <div className="traffic-message-grid"><DetailLoading loading={model.detailLoading} /><DetailMessages model={model} /><DetailEmpty model={model} /></div>;
 }
 
 /** Render the filter overlay component. */
@@ -125,8 +130,12 @@ function FilterOverlay({ model }: { model: WorkbenchModel }) {
 }
 
 /** Render the workbench component. */
-export function Workbench({ host, context }: { host: PluginHost; context: WorkspaceToolContext }) {
-  const model = useWorkbench(host, context);
+export function Workbench({ host, context, registerSerializer }: {
+  host: PluginHost;
+  context: WorkspaceToolContext;
+  registerSerializer?: RegisterSerializer;
+}) {
+  const model = useWorkbench(host, context, registerSerializer);
   return <section ref={model.workbenchRef} className="traffic-workbench" aria-label="当前会话抓包流量" style={{ "--traffic-list-height": `${model.listHeight}px` }}>
     <TrafficToolbar model={model} />
     <TrafficAlerts model={model} />

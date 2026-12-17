@@ -28,6 +28,11 @@ export function activate(host){
      */
     update(context){return controller.update(context)},
     /**
+     * Serialize the active Traffic surface state before WebView eviction.
+     * @returns {unknown} The current ephemeral view state snapshot.
+     */
+    serializeState(){return controller.serializeState()},
+    /**
      * Dispose subscriptions, rendered content, and retained surface state.
      * @returns {void} The delegated cleanup completes synchronously.
      */

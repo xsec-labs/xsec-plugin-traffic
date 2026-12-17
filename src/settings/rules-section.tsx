@@ -71,16 +71,24 @@ function ruleMutations(options: {
 }
 
 /** Render the rules section component. */
-export function RulesSection({ host }: { host: PluginHost }) {
+export function RulesSection({ host, initialDraft, onDraftChange }: {
+  host: PluginHost;
+  initialDraft?: PassiveRule;
+  onDraftChange?: (draft: PassiveRule | undefined) => void;
+}) {
   const [rules, setRules] = useState<PassiveRule[]>();
-  const [draft, setDraft] = useState<PassiveRule>(EMPTY_RULE);
+  const [draft, setDraft] = useState<PassiveRule>(() => initialDraft ?? EMPTY_RULE);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [deleteId, setDeleteId] = useState<string>();
   const [revision, setRevision] = useState(0);
   const draftRef = useRef(draft); draftRef.current = draft;
-  const updateDraft = (value: PassiveRule) => { draftRef.current = value; setDraft(value); };
+  const updateDraft = (value: PassiveRule) => {
+    draftRef.current = value;
+    setDraft(value);
+    onDraftChange?.(samePassiveRule(value, EMPTY_RULE) ? undefined : value);
+  };
   useEffect(() => {
     let active = true; setLoading(true); setError(undefined);
     void loadRules(host).then((value) => { if (active) setRules(value); })

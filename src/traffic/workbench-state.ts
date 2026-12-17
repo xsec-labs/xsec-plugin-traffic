@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "preact/hooks";
 import { defaultFilterSettings } from "../filter";
 import { LatestTaskQueue } from "../latest-task-queue";
-import type { FilterSettings, TrafficDetail, TrafficSummary } from "../types";
+import type { FilterSettings, MessagePaneMode, TrafficDetail, TrafficSummary } from "../types";
+import type { TrafficViewState } from "../view-state";
 
 const DEFAULT_LIST_HEIGHT = 220;
 
@@ -21,11 +22,12 @@ export function showTrafficEmpty(error: string | null, listError: string | null,
 }
 
 /** Own traffic list, detail, filters, pagination, and refresh state. */
-export function useWorkbenchState() {
+export function useWorkbenchState(initial?: TrafficViewState) {
   const [defaults, setDefaults] = useState<FilterSettings>();
-  const [filter, setFilter] = useState<FilterSettings>(defaultFilterSettings());
+  const [filter, setFilter] = useState<FilterSettings>(() => initial?.filter ?? defaultFilterSettings());
+  const [touched, setTouched] = useState<boolean>(initial?.touched ?? false);
   const [rows, setRows] = useState<TrafficSummary[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initial?.selectedFlowId ?? null);
   const [detail, setDetail] = useState<TrafficDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -34,15 +36,22 @@ export function useWorkbenchState() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailRevision, setDetailRevision] = useState(0);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [listHeight, setListHeight] = useState(DEFAULT_LIST_HEIGHT);
-  const [cursor, setCursor] = useState<string>();
-  const [previous, setPrevious] = useState<Array<string | undefined>>([]);
+  const [listHeight, setListHeight] = useState(initial?.splitHeight ?? DEFAULT_LIST_HEIGHT);
+  const [paneTabs, setPaneTabs] = useState<{ request: MessagePaneMode; response: MessagePaneMode }>(
+    () => initial?.paneTabs ?? { request: "raw", response: "raw" },
+  );
+  const [cursor, setCursor] = useState<string | undefined>(initial?.cursor);
+  const [previous, setPrevious] = useState<Array<string | undefined>>(() => initial?.prevCursors ?? []);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initial?.page ?? 1);
   const [revision, setRevision] = useState(0);
   const [settingsRevision, setSettingsRevision] = useState(0);
   const [hasNewTraffic, setHasNewTraffic] = useState(false);
   const workbenchRef = useRef<HTMLElement>(null);
+  const tableWrapRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(initial?.scrollTop ?? 0);
+  const pendingScrollTopRef = useRef(initial?.scrollTop ?? 0);
+  const pendingRestoreRef = useRef<TrafficViewState | undefined>(initial);
   const cursorRef = useRef(cursor);
   const listRequest = useRef(0);
   const listQueue = useRef(new LatestTaskQueue());
@@ -55,15 +64,17 @@ export function useWorkbenchState() {
   }, []);
   const resetPagination = useCallback(() => {
     prepareListTransition(); setCursor(undefined); setPrevious([]); setPage(1);
+    scrollTopRef.current = 0; pendingScrollTopRef.current = 0;
   }, [prepareListTransition]);
   return {
-    defaults, setDefaults, filter, setFilter, rows, setRows, selectedId, setSelectedId,
+    defaults, setDefaults, filter, setFilter, touched, setTouched, rows, setRows, selectedId, setSelectedId,
     detail, setDetail, loading, setLoading, detailLoading, setDetailLoading, error, setError,
     detailError, setDetailError, detailRevision, setDetailRevision, listError, setListError,
-    filterOpen, setFilterOpen, listHeight, setListHeight, cursor, setCursor, previous, setPrevious,
-    nextCursor, setNextCursor, page, setPage, revision, setRevision, settingsRevision,
-    setSettingsRevision, hasNewTraffic, setHasNewTraffic, workbenchRef, cursorRef, listRequest,
-    listQueue, detailRequest, refreshTimer, prepareListTransition, resetPagination,
+    filterOpen, setFilterOpen, listHeight, setListHeight, paneTabs, setPaneTabs, cursor, setCursor,
+    previous, setPrevious, nextCursor, setNextCursor, page, setPage, revision, setRevision,
+    settingsRevision, setSettingsRevision, hasNewTraffic, setHasNewTraffic, workbenchRef, tableWrapRef,
+    scrollTopRef, pendingScrollTopRef, pendingRestoreRef, cursorRef, listRequest, listQueue,
+    detailRequest, refreshTimer, prepareListTransition, resetPagination,
   };
 }
 

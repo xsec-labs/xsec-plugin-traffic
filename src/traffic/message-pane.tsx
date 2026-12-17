@@ -1,10 +1,9 @@
 import { useState } from "preact/hooks";
 import { headerPairs, prettyBody } from "../proxy";
 import type { ComponentChildren } from "preact";
-import type { FlowSection } from "../types";
+import type { FlowSection, MessagePaneMode } from "../types";
 
-type Mode = "raw" | "headers" | "body" | "pretty";
-const MODES: { value: Mode; label: string }[] = [
+const MODES: { value: MessagePaneMode; label: string }[] = [
   { value: "raw", label: "Raw" },
   { value: "headers", label: "Headers" },
   { value: "body", label: "Body" },
@@ -12,19 +11,26 @@ const MODES: { value: Mode; label: string }[] = [
 ];
 
 /** Render the message pane component. */
-export function MessagePane({ title, section, raw, meta }: {
+export function MessagePane({ title, section, raw, meta, mode: controlledMode, onModeChange }: {
   title: string;
   section?: FlowSection;
   raw: string;
   meta?: ComponentChildren;
+  mode?: MessagePaneMode;
+  onModeChange?: (mode: MessagePaneMode) => void;
 }) {
-  const [mode, setMode] = useState<Mode>("raw");
+  const [localMode, setLocalMode] = useState<MessagePaneMode>(controlledMode ?? "raw");
+  const mode = controlledMode ?? localMode;
+  const selectMode = (next: MessagePaneMode) => {
+    setLocalMode(next);
+    onModeChange?.(next);
+  };
   const headers = headerPairs(section?.headers);
   const content = mode === "raw" ? raw : mode === "pretty" ? prettyBody(section?.body) : section?.body ?? "";
   const bodyMode = mode === "body" || mode === "pretty";
   return <article className="traffic-message-pane">
     <header><div><strong>{title}</strong>{meta ? <span>{meta}</span> : null}</div><div className="message-modes">
-      {MODES.map((item) => <button type="button" className={mode === item.value ? "is-active" : ""} onClick={() => setMode(item.value)}>{item.label}</button>)}
+      {MODES.map((item) => <button type="button" className={mode === item.value ? "is-active" : ""} onClick={() => selectMode(item.value)}>{item.label}</button>)}
     </div></header>
     {mode === "headers" ? <div className="message-headers">
       {section?.line ? <div className="message-header-row"><strong>起始行</strong><span>{section.line}</span></div> : null}

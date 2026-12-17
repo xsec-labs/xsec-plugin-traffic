@@ -2,11 +2,24 @@ import { useEffect, useRef } from "preact/hooks";
 import { getTraffic } from "../api/traffic";
 import { ensureHost, requestRaw } from "../proxy";
 import type { PluginHost, ReplayAttempt, TrafficDetail } from "../types";
+import { parseRestoredPort, type ReplayViewState } from "../view-state";
 import type { ReplayState } from "./replay-state";
 import { replayScheme } from "./target";
 
 const STACK_THRESHOLD = 780;
 const EVENT_COALESCE_MS = 180;
+const HTTPS_PORT = 443;
+const HTTP_PORT = 80;
+
+function overlayRestoredDrafts(
+  drafts: Map<string, string>,
+  restored: ReplayViewState,
+  validIds: Set<string>,
+): void {
+  for (const [id, text] of Object.entries(restored.draftsByAttemptId)) {
+    if (id === "draft" || validIds.has(id)) drafts.set(id, text);
+  }
+}
 
 /** Initialize replay target and request fields from the captured source flow. */
 function applySource(options: {
@@ -19,15 +32,40 @@ function applySource(options: {
     port: detail.port,
     scheme,
   });
-  const latest = history.at(-1);
-  const activeScheme = latest ? replayScheme(latest.scheme) : scheme;
-  state.drafts.current = new Map([["draft", initial], ...history.map((item) => [item.id, item.request_raw] as const)]);
-  state.setSource(detail); state.setScheme(activeScheme);
-  state.setTargetHost(latest?.target_host || detail.host);
-  state.setTargetPort(latest?.target_port ?? detail.port ?? (activeScheme === "https" ? 443 : 80));
-  state.attemptsRef.current = history; state.selectedIdRef.current = latest?.id ?? null;
-  state.setAttempts(history); state.setSelectedId(latest?.id ?? null);
-  state.setRawRequest(latest?.request_raw ?? initial);
+  const sourcePort = detail.port ?? (scheme === "https" ? HTTPS_PORT : HTTP_PORT);
+  state.sourceBaselineRef.current = { raw: initial, scheme, host: detail.host, port: sourcePort };
+
+  const drafts = new Map([["draft", initial], ...history.map((item) => [item.id, item.request_raw] as const)]);
+  const restored = state.pendingRestoreRef.current;
+  state.pendingRestoreRef.current = undefined;
+  const validIds = new Set(history.map((item) => item.id));
+  if (restored) overlayRestoredDrafts(drafts, restored, validIds);
+
+  const selected = restored?.selectedAttemptId
+    ? history.find((item) => item.id === restored.selectedAttemptId) ?? history.at(-1)
+    : history.at(-1);
+  const activeKey = selected?.id ?? "draft";
+  const baseScheme = selected ? replayScheme(selected.scheme) : scheme;
+  const baseHost = selected?.target_host || detail.host;
+  const basePort = selected?.target_port ?? sourcePort;
+  const raw = restored?.rawDraft ?? drafts.get(activeKey) ?? selected?.request_raw ?? initial;
+  drafts.set(activeKey, raw);
+
+  state.drafts.current = drafts;
+  state.hydratedRef.current = true;
+  state.setSource(detail);
+  state.setScheme(restored ? restored.scheme : baseScheme);
+  state.setTargetHost(restored && restored.targetHost ? restored.targetHost : baseHost);
+  state.setTargetPort(restored ? parseRestoredPort(restored.portText, basePort) : basePort);
+  if (restored) {
+    state.setConnectionOpen(restored.connOpen);
+    state.setPanePercent(restored.requestSize);
+  }
+  state.attemptsRef.current = history;
+  state.selectedIdRef.current = selected?.id ?? null;
+  state.setAttempts(history);
+  state.setSelectedId(selected?.id ?? null);
+  state.setRawRequest(raw);
 }
 
 /** Load the source flow and replay history when the flow identifier changes. */

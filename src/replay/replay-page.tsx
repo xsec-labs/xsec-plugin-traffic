@@ -1,5 +1,6 @@
 import { flowSnapshot, responseRaw } from "../proxy";
 import type { PluginHost, WorkspaceToolContext } from "../types";
+import type { RegisterSerializer } from "../view-state";
 import { Button, Dialog, EmptyState, Field, IconButton, Notice, Spinner } from "../ui/primitives";
 import { MessagePane } from "../traffic/message-pane";
 import { MAX_REPLAY_PORT, MIN_REPLAY_PORT } from "./target";
@@ -47,6 +48,7 @@ function ReplayConnection({ model }: { model: ReplayModel }) {
 /** Render the replay notices component. */
 function ReplayNotices({ model }: { model: ReplayModel }) {
   return <div className="replay-notice">
+    {model.overflowNotice ? <Notice tone="warning" onClose={() => model.setOverflowNotice(undefined)}>{model.overflowNotice}</Notice> : null}
     {model.error ? <Notice onClose={() => model.setError(undefined)}>{model.error}</Notice> : null}
     {model.historyError ? <Notice onClose={() => model.setHistoryError(undefined)}>{model.historyError}</Notice> : null}
     {model.resultError ? <Notice action={<Button onClick={() => { model.setResultError(undefined); model.setResultRevision((value) => value + 1); }}>重新加载结果</Button>} onClose={() => model.setResultError(undefined)}>{model.resultError}</Notice> : null}
@@ -96,8 +98,13 @@ function ReplayConfirmation({ model }: { model: ReplayModel }) {
 }
 
 /** Render the replay page component. */
-export function ReplayPage({ host, context, flowId }: { host: PluginHost; context: WorkspaceToolContext; flowId: string }) {
-  const model = useReplay(host, flowId, context.visible);
+export function ReplayPage({ host, context, flowId, registerSerializer }: {
+  host: PluginHost;
+  context: WorkspaceToolContext;
+  flowId: string;
+  registerSerializer?: RegisterSerializer;
+}) {
+  const model = useReplay(host, flowId, context.visible, registerSerializer);
   if (model.loading && !model.source) return <Spinner label="加载重放请求…" />;
   if (!model.source && model.error) return <Notice action={<Button onClick={() => model.setSourceRevision((value) => value + 1)}>重新加载</Button>}>{model.error}</Notice>;
   const meta = replayResponseMeta(model);
