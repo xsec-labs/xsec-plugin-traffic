@@ -3,11 +3,15 @@ export type Disposable = { dispose(): void };
 export type PluginHost = {
   apiVersion: number;
   readonly context?: { readonly kind?: unknown } | null;
+  getState?(): unknown;
+  setState?(value: unknown, options?: { dirty?: boolean }): void;
   request(method: string, params: unknown): Promise<unknown>;
   onContext(listener: (context: unknown) => void): Disposable;
   onTheme(listener: (theme: Record<string, string>) => void): Disposable;
   onData(stream: string, listener: (payload: ArrayBuffer) => void): Disposable;
 };
+
+export type MessagePaneMode = "raw" | "headers" | "body" | "pretty";
 
 export type WorkspaceToolContext = {
   kind: "workspace-tool";

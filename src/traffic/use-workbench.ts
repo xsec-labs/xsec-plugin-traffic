@@ -1,9 +1,16 @@
-import { useCallback, useMemo } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import type { TargetedPointerEvent } from "preact";
 import { addTrafficReference, openTrafficTool } from "../api/traffic";
 import { activeFilterCount, filterInput, sameFilterSettings } from "../filter";
-import type { FilterSettings, PluginHost, TrafficSummary, WorkspaceToolContext } from "../types";
+import type { FilterSettings, MessagePaneMode, PluginHost, TrafficSummary, WorkspaceToolContext } from "../types";
 import { useDebounced } from "../use-debounced";
+import {
+  readTrafficViewState,
+  VIEW_STATE_VERSION,
+  writeHostState,
+  type RegisterSerializer,
+  type TrafficViewState,
+} from "../view-state";
 import { useSettingsEffect, useTrafficDetailEffect, useTrafficEvents, useTrafficListEffect } from "./workbench-effects";
 import { useWorkbenchState, type WorkbenchState } from "./workbench-state";
 
@@ -58,19 +65,57 @@ function listResize(state: WorkbenchState) {
   };
 }
 
+function buildTrafficSnapshot(state: WorkbenchState): TrafficViewState {
+  const liveScroll = state.tableWrapRef.current ? Math.round(state.tableWrapRef.current.scrollTop) : state.scrollTopRef.current;
+  return {
+    version: VIEW_STATE_VERSION,
+    kind: "traffic",
+    filter: state.filter,
+    touched: state.touched,
+    cursor: state.cursor,
+    prevCursors: state.previous,
+    page: state.page,
+    selectedFlowId: state.selectedId,
+    splitHeight: state.listHeight,
+    paneTabs: state.paneTabs,
+    scrollTop: Math.max(0, liveScroll),
+  };
+}
+
 /** Compose traffic loading, filters, pagination, tools, and reference actions. */
-export function useWorkbench(host: PluginHost, context: WorkspaceToolContext) {
-  const state = useWorkbenchState();
+export function useWorkbench(host: PluginHost, context: WorkspaceToolContext, registerSerializer?: RegisterSerializer) {
+  const initialState = useMemo(() => readTrafficViewState(host), [host]);
+  const state = useWorkbenchState(initialState);
   const requestFilter = useRequestFilter(state.filter);
   const applyFilter = useCallback((value: FilterSettings) => {
     if (sameFilterSettings(value, state.filter)) return;
-    state.setFilter(value); state.resetPagination();
-  }, [state.filter, state.resetPagination]);
+    state.setFilter(value);
+    state.setTouched(state.defaults ? !sameFilterSettings(value, state.defaults) : true);
+    state.resetPagination();
+  }, [state.defaults, state.filter, state.resetPagination]);
+  const setPaneMode = useCallback((pane: "request" | "response", mode: MessagePaneMode) => {
+    state.setPaneTabs((current) => current[pane] === mode ? current : { ...current, [pane]: mode });
+  }, []);
   state.cursorRef.current = state.cursor;
   useSettingsEffect({ host, state });
   useTrafficListEffect({ host, visible: context.visible, state, filter: requestFilter });
   useTrafficDetailEffect({ host, visible: context.visible, state });
   useTrafficEvents({ host, visible: context.visible, state });
+
+  const serializeRef = useRef<() => TrafficViewState>(() => buildTrafficSnapshot(state));
+  serializeRef.current = () => buildTrafficSnapshot(state);
+  useEffect(() => {
+    registerSerializer?.(() => serializeRef.current());
+    return () => registerSerializer?.(undefined);
+  }, [registerSerializer]);
+  useEffect(() => {
+    writeHostState(host, serializeRef.current(), false);
+  }, [host, state.filter, state.touched, state.cursor, state.previous, state.page, state.selectedId, state.listHeight, state.paneTabs]);
+  const handleTableScroll = useCallback(() => {
+    state.scrollTopRef.current = Math.max(0, Math.round(state.tableWrapRef.current?.scrollTop ?? 0));
+    writeHostState(host, serializeRef.current(), false);
+  }, [host, state.scrollTopRef, state.tableWrapRef]);
+
   const pages = paginationActions(state);
   const openTool = async (row: TrafficSummary, toolId: "request-detail" | "traffic-replay") => {
     state.setError(null);
@@ -87,7 +132,8 @@ export function useWorkbench(host: PluginHost, context: WorkspaceToolContext) {
     catch (reason) { state.setError(`引用流量失败：${String(reason)}`); }
   };
   return {
-    ...state, ...pages, applyFilter, resizeList: listResize(state), openDetail, openReplay, addReference,
+    ...state, ...pages, applyFilter, setPaneMode, handleTableScroll, resizeList: listResize(state),
+    openDetail, openReplay, addReference,
     selectedDetail: state.detail?.flow_id === state.selectedId ? state.detail : null,
     activeFilters: activeFilterCount(state.filter),
     canAddReference: context.workspace.canAddComposerReference === true,

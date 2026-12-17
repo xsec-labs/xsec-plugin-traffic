@@ -3,6 +3,7 @@ import { PluginApp } from "./plugin-app";
 import { parseContext } from "./context";
 import { styles } from "./styles/index";
 import type { Disposable, PluginContext, PluginHost } from "./types";
+import type { StateSerializer } from "./view-state";
 
 const THEME_TOKEN_NAME = /^[a-z0-9-]+$/iu;
 
@@ -25,6 +26,7 @@ function installStyles(root: HTMLElement): HTMLStyleElement {
 type Controller = {
   mount(root: HTMLElement, context: unknown): void;
   update(context: unknown): void;
+  serializeState(): unknown;
   dispose(): void;
 };
 
@@ -42,9 +44,11 @@ export function activate(host: PluginHost): Controller {
   let current = readInitialContext(host);
   let themeSubscription: Disposable | undefined;
   let style: HTMLStyleElement | undefined;
+  let serializer: StateSerializer | undefined;
+  const registerSerializer = (next: StateSerializer | undefined) => { serializer = next; };
   const draw = () => {
     if (!root || !current) return;
-    render(<PluginApp host={host} context={current} />, root);
+    render(<PluginApp host={host} context={current} registerSerializer={registerSerializer} />, root);
   };
   return {
     mount(nextRoot, context) {
@@ -66,8 +70,12 @@ export function activate(host: PluginHost): Controller {
       });
       draw();
     },
+    serializeState() {
+      return serializer?.();
+    },
     dispose() {
       console.debug("traffic.frontend.dispose");
+      serializer = undefined;
       themeSubscription?.dispose(); themeSubscription = undefined;
       if (root) render(null, root);
       style?.remove(); style = undefined;

@@ -13,7 +13,14 @@ export function useSettingsEffect({ host, state }: { host: PluginHost; state: Wo
     state.setError(null); state.setLoading(true);
     void loadSettings(host).then((value) => {
       if (!active) return;
-      state.setDefaults(value); state.setFilter(value); state.resetPagination();
+      const restored = state.pendingRestoreRef.current;
+      state.pendingRestoreRef.current = undefined;
+      state.setDefaults(value);
+      if (restored) {
+        if (!restored.touched) state.setFilter(value);
+        return;
+      }
+      state.setFilter(value); state.setTouched(false); state.resetPagination();
     }).catch((reason) => {
       if (!active) return;
       state.setError(`读取默认筛选失败：${String(reason)}`); state.setLoading(false);
@@ -49,6 +56,12 @@ export function useTrafficListEffect(options: {
       state.listQueue.current.clearPending();
     };
   }, [filter, host, state.cursor, state.defaults, state.revision, visible]);
+  useEffect(() => {
+    if (!state.rows.length || state.pendingScrollTopRef.current <= 0) return;
+    const target = state.pendingScrollTopRef.current;
+    state.pendingScrollTopRef.current = 0;
+    if (state.tableWrapRef.current) state.tableWrapRef.current.scrollTop = target;
+  }, [state.rows.length]);
 }
 
 /** Load the selected traffic detail while discarding stale responses. */
