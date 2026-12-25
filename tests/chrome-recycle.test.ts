@@ -73,11 +73,15 @@ function createRpcBackend() {
   let payloadRev = 0;
   const handleRpc = async (method: string, rawParams: unknown) => {
     const params = (rawParams ?? {}) as Record<string, unknown>;
-    if (method === "xsec.traffic.settings.get") return { filter: savedFilter };
-    if (method === "xsec.traffic.settings.set") { savedFilter = params.filter; return { filter: savedFilter }; }
-    if (method === "xsec.traffic.ca.status") return { ca_exists: true, trust_imported: true };
-    if (method === "xsec.traffic.passive-rules.list") return savedRules;
-    if (method === "xsec.traffic.passive-rules.upsert") {
+    if (method === "host.config.get") return { value: { filter: savedFilter } };
+    if (method === "host.config.set") {
+      const value = (params.value ?? {}) as Record<string, unknown>;
+      savedFilter = value.filter;
+      return { filter: savedFilter };
+    }
+    if (method === "host.net.proxy.ca.status") return { ca_exists: true, trust_imported: true };
+    if (method === "host.net.proxy.passive.list") return savedRules;
+    if (method === "host.net.proxy.passive.update" && params.action === "upsert") {
       savedRules = [{
         rule_id: String(params.ruleId),
         severity: params.severity as PassiveRule["severity"],
@@ -86,12 +90,14 @@ function createRpcBackend() {
       }];
       return { ok: true };
     }
-    if (method === "xsec.traffic.list") {
-      if (params.cursor === "page-2") return { items: [FLOWS["f-2"]], next_cursor: null };
+    if (method === "host.net.proxy.traffic.list") {
+      const filter = (params.filter ?? {}) as Record<string, unknown>;
+      if (filter.replayOf) return { items: ATTEMPTS };
+      if (filter.cursor === "page-2") return { items: [FLOWS["f-2"]], next_cursor: null };
       return { items: [FLOWS["f-1"]], next_cursor: "page-2" };
     }
-    if (method === "xsec.traffic.get") return FLOWS[String(params.flowId)];
-    if (method === "xsec.traffic.payload.open") {
+    if (method === "host.net.proxy.traffic.get") return FLOWS[String(params.flowId)];
+    if (method === "host.net.proxy.traffic.body") {
       const flowId = String(params.flowId);
       payloadRev += 1;
       return {
@@ -102,7 +108,6 @@ function createRpcBackend() {
         }],
       };
     }
-    if (method === "xsec.traffic.replay-attempts") return { items: ATTEMPTS };
     throw new Error(`Unexpected RPC: ${method}`);
   };
   return { handleRpc };

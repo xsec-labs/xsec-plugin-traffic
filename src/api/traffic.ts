@@ -11,20 +11,20 @@ export async function listTraffic(
   cursor: string | undefined,
   filter: TrafficFilter,
 ): Promise<TrafficPage> {
-  const params = { limit: PAGE_SIZE, filter, ...(cursor ? { cursor } : {}) };
-  return trafficPage(await host.request("xsec.traffic.list", params));
+  const params = { filter: { limit: PAGE_SIZE, ...filter, ...(cursor ? { cursor } : {}) } };
+  return trafficPage(await host.request("host.net.proxy.traffic.list", params));
 }
 
 /** Load traffic through the host boundary. */
 export async function getTraffic(host: PluginHost, flowId: string): Promise<TrafficDetail> {
-  const detail = trafficDetail(await host.request("xsec.traffic.get", { flowId }));
+  const detail = trafficDetail(await host.request("host.net.proxy.traffic.get", { flowId }));
   const payload = await openTrafficPayload(host, flowId);
   return payload === undefined ? detail : { ...detail, payload };
 }
 
 /** Load replay attempts through the host boundary. */
 export async function getReplayAttempts(host: PluginHost, flowId: string) {
-  return replayAttempts(await host.request("xsec.traffic.replay-attempts", { flowId }));
+  return replayAttempts(await host.request("host.net.proxy.traffic.list", { filter: { replayOf: flowId } }));
 }
 
 /** Submit a validated editable replay request through the host boundary. */
@@ -40,7 +40,7 @@ export async function replayTraffic(host: PluginHost, input: {
     scheme: input.scheme,
     targetPort: input.targetPort,
     sensitiveHostChangeConfirmed: input.confirmSensitiveHostChange,
-  }, async () => replayResult(await host.request("xsec.traffic.replay", input)));
+  }, async () => replayResult(await host.request("host.net.proxy.traffic.replay", input)));
 }
 
 /** Open traffic tool through the host boundary. */
@@ -53,7 +53,7 @@ export async function openTrafficTool(
   },
 ): Promise<void> {
   await loggedAction("traffic.tool.open", { toolId: options.toolId }, async () => {
-    await host.request("xsec.workspace.tool.open", {
+    await host.request("host.workspace.tool.open", {
       toolId: options.toolId,
       entityId: options.flowId,
       ...(options.title ? { title: options.title } : {}),
@@ -64,6 +64,6 @@ export async function openTrafficTool(
 /** Add traffic reference through the host boundary. */
 export async function addTrafficReference(host: PluginHost, flowId: string): Promise<void> {
   await loggedAction("traffic.reference.add", {}, async () => {
-    await host.request("xsec.traffic.reference.add", { flowId });
+    await host.request("host.workspace.composer.insert", { kind: "reference", reference: { flowId } });
   });
 }

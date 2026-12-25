@@ -157,7 +157,7 @@ export async function openTrafficPayload(host: PluginHost, flowId: string): Prom
   return loggedAction("traffic.payload.open", { flowId }, async () => {
     const stream = payloadStream(host, flowId);
     try {
-      await host.request("xsec.traffic.payload.open", { flowId }).then((value) => payloadOpenResult(value, flowId));
+      await host.request("host.net.proxy.traffic.body", { flowId, part: "response" }).then((value) => payloadOpenResult(value, flowId));
       return await stream.completion;
     } finally {
       stream.dispose();
