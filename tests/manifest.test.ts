@@ -20,13 +20,24 @@ async function verifyManifestCapabilities(): Promise<void> {
   assert.equal(sourcePackage.version, manifest.version);
   assert.equal(catalogManifest.name, manifest.name);
   assert.equal(catalogManifest.version, manifest.version);
-  assert.equal(extension.engines.pluginApi, "^1.5.0");
-  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^1\.5\.0"/u);
-  assert.deepEqual(Object.keys(extension.permissions).sort(), ["pluginData.read", "pluginData.write", "workspace.composer.write", "workspace.session.read", "workspace.session.write", "workspace.tool.open"]);
-  assert.deepEqual(extension.frontendApi.methods["xsec.traffic.replay"], { capability: "workspace.session.write", binding: "session" });
-  assert.deepEqual(extension.frontendApi.methods["xsec.traffic.payload.open"], { capability: "workspace.session.read", binding: "session" });
-  assert.deepEqual(extension.frontendApi.methods["xsec.traffic.reference.add"], { capability: "workspace.composer.write", binding: "session" });
-  assert.deepEqual(extension.frontendApi.methods["xsec.workspace.tool.open"], { capability: "workspace.tool.open", binding: "context" });
+  assert.equal(extension.engines.pluginApi, "^2.0.0");
+  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.0\.0"/u);
+  assert.deepEqual(Object.keys(extension.permissions).sort(), [
+    "pluginData.read",
+    "pluginData.write",
+    "proxy.ca.manage",
+    "proxy.passive.manage",
+    "proxy.traffic.read",
+    "proxy.traffic.replay",
+    "workspace.composer.write",
+    "workspace.tool.open",
+  ]);
+  assert.deepEqual(extension.frontendApi.methods["host.net.proxy.traffic.replay"], { capability: "proxy.traffic.replay", binding: "session", timeoutClass: "longRunning" });
+  assert.deepEqual(extension.frontendApi.methods["host.net.proxy.traffic.body"], { capability: "proxy.traffic.read", binding: "session", timeoutClass: "longRunning" });
+  assert.deepEqual(extension.frontendApi.methods["host.workspace.composer.insert"], { capability: "workspace.composer.write", binding: "session", timeoutClass: "short" });
+  assert.deepEqual(extension.frontendApi.methods["host.workspace.tool.open"], { capability: "workspace.tool.open", binding: "session", timeoutClass: "short" });
+  assert.deepEqual(extension.contributes.workspaceTools["traffic-replay"].statePolicy, { maxBytes: 8388608, overflowProtect: true });
+  assert.equal(extension.entrypoints.native, undefined);
   assert.equal(extension.contributes.agentTools, undefined);
 }
 

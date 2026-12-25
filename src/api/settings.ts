@@ -52,14 +52,18 @@ function settingsResponse(value: unknown): FilterSettings {
 
 /** Load settings through the host boundary. */
 export async function loadSettings(host: PluginHost): Promise<FilterSettings> {
-  return settingsResponse(await host.request("xsec.traffic.settings.get", {}));
+  const res = object(await host.request("host.config.get", { key: "settings" }), "流量设置");
+  return settingsResponse(res.value ?? res);
 }
 
 /** Persist settings through the host boundary. */
 export async function saveSettings(host: PluginHost, filter: FilterSettings): Promise<FilterSettings> {
-  return loggedAction("traffic.settings.filter.save", {}, async () => (
-    settingsResponse(await host.request("xsec.traffic.settings.set", { filter: settingsToDomain(filter) }))
-  ));
+  return loggedAction("traffic.settings.filter.save", {}, async () => {
+    const payload = { filter: settingsToDomain(filter) };
+    const res = await host.request("host.config.set", { key: "settings", value: payload });
+    const row = object(res, "流量设置");
+    return row.filter ? settingsResponse(row) : filter;
+  });
 }
 
 /** Parse and validate the host CA status response. */
@@ -78,20 +82,20 @@ function caStatus(value: unknown): CaStatus {
 
 /** Load CA status through the host boundary. */
 export async function loadCaStatus(host: PluginHost): Promise<CaStatus> {
-  return caStatus(await host.request("xsec.traffic.ca.status", {}));
+  return caStatus(await host.request("host.net.proxy.ca.status", {}));
 }
 
 /** Import the interception CA through the host boundary. */
 export async function importCa(host: PluginHost): Promise<CaStatus> {
   return loggedAction("traffic.settings.ca.import", {}, async () => (
-    caStatus(await host.request("xsec.traffic.ca.import", {}))
+    caStatus(await host.request("host.net.proxy.ca.install", { rotate: false }))
   ));
 }
 
 /** Rotate the interception CA through the host boundary. */
 export async function rotateCa(host: PluginHost): Promise<CaStatus> {
   return loggedAction("traffic.settings.ca.rotate", {}, async () => (
-    caStatus(await host.request("xsec.traffic.ca.rotate", {}))
+    caStatus(await host.request("host.net.proxy.ca.install", { rotate: true }))
   ));
 }
 
@@ -110,7 +114,7 @@ function passiveRule(value: unknown): PassiveRule {
 
 /** Load rules through the host boundary. */
 export async function loadRules(host: PluginHost): Promise<PassiveRule[]> {
-  return array(await host.request("xsec.traffic.passive-rules.list", {}), "被动规则列表").map(passiveRule);
+  return array(await host.request("host.net.proxy.passive.list", {}), "被动规则列表").map(passiveRule);
 }
 
 /** Persist rule through the host boundary. */
@@ -119,7 +123,8 @@ export async function saveRule(host: PluginHost, rule: PassiveRule): Promise<voi
     severity: rule.severity,
     enabled: rule.enabled,
   }, async () => {
-    await host.request("xsec.traffic.passive-rules.upsert", {
+    await host.request("host.net.proxy.passive.update", {
+      action: "upsert",
       ruleId: rule.rule_id,
       severity: rule.severity,
       pattern: rule.pattern,
@@ -131,13 +136,13 @@ export async function saveRule(host: PluginHost, rule: PassiveRule): Promise<voi
 /** Toggle rule through the host boundary. */
 export async function toggleRule(host: PluginHost, ruleId: string, enabled: boolean): Promise<void> {
   await loggedAction("traffic.settings.passive-rule.toggle", { enabled }, async () => {
-    await host.request("xsec.traffic.passive-rules.toggle", { ruleId, enabled });
+    await host.request("host.net.proxy.passive.update", { action: "toggle", ruleId, enabled });
   });
 }
 
 /** Delete rule through the host boundary. */
 export async function deleteRule(host: PluginHost, ruleId: string): Promise<void> {
   await loggedAction("traffic.settings.passive-rule.delete", {}, async () => {
-    await host.request("xsec.traffic.passive-rules.delete", { ruleId });
+    await host.request("host.net.proxy.passive.update", { action: "delete", ruleId });
   });
 }
