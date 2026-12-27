@@ -1,4 +1,4 @@
-import { extensionList, parseFilterSettings } from "../filter";
+import { defaultFilterSettings, extensionList, parseFilterSettings } from "../filter";
 import { loggedAction } from "../logging";
 import type { CaStatus, FilterSettings, PassiveRule, PluginHost } from "../types";
 import { array, boolean, object, optionalString, string } from "./value";
@@ -53,7 +53,8 @@ function settingsResponse(value: unknown): FilterSettings {
 /** Load settings through the host boundary. */
 export async function loadSettings(host: PluginHost): Promise<FilterSettings> {
   const res = object(await host.request("host.config.get", { key: "settings" }), "流量设置");
-  return settingsResponse(res.value ?? res);
+  if (!boolean(res.found, "流量设置状态")) return defaultFilterSettings();
+  return settingsResponse(res.value);
 }
 
 /** Persist settings through the host boundary. */
@@ -62,7 +63,8 @@ export async function saveSettings(host: PluginHost, filter: FilterSettings): Pr
     const payload = { filter: settingsToDomain(filter) };
     const res = await host.request("host.config.set", { key: "settings", value: payload });
     const row = object(res, "流量设置");
-    return row.filter ? settingsResponse(row) : filter;
+    if (!boolean(row.ok, "流量设置保存结果")) throw new Error("保存默认筛选未生效");
+    return domainToSettings(payload.filter);
   });
 }
 
