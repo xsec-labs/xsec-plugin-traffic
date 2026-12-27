@@ -67,17 +67,21 @@ const ATTEMPTS: ReplayAttempt[] = [
   },
 ];
 
-function createRpcBackend() {
-  let savedFilter: unknown = DOMAIN_FILTER;
+function createRpcBackend(options: { hasSavedFilter?: boolean } = {}) {
+  let savedFilter: unknown = options.hasSavedFilter === false ? undefined : DOMAIN_FILTER;
   let savedRules: PassiveRule[] = [];
   let payloadRev = 0;
   const handleRpc = async (method: string, rawParams: unknown) => {
     const params = (rawParams ?? {}) as Record<string, unknown>;
-    if (method === "host.config.get") return { value: { filter: savedFilter } };
+    if (method === "host.config.get") {
+      return savedFilter === undefined
+        ? { key: String(params.key), found: false }
+        : { key: String(params.key), found: true, value: { filter: savedFilter } };
+    }
     if (method === "host.config.set") {
       const value = (params.value ?? {}) as Record<string, unknown>;
       savedFilter = value.filter;
-      return { filter: savedFilter };
+      return { ok: true };
     }
     if (method === "host.net.proxy.ca.status") return { ca_exists: true, trust_imported: true };
     if (method === "host.net.proxy.passive.list") return savedRules;
@@ -218,6 +222,24 @@ test("real Chrome: traffic settings restores unsaved rule drafts and clears on s
     await waitFor(() => chrome.evalPage<boolean>(`globalThis.__trafficTest.serialize() === undefined`), "cleared draft after save");
     const afterSave = await chrome.evalPage<{ dirty: boolean }>(`globalThis.__trafficTest.lastStateUpdate()`);
     assert.equal(afterSave.dirty, false);
+  } finally {
+    await chrome.close();
+  }
+});
+
+test("real Chrome: workbench and settings load built-in defaults when host.config.get returns found: false", async () => {
+  const { handleRpc } = createRpcBackend({ hasSavedFilter: false });
+  const chrome = await openTrafficChrome(handleRpc);
+  try {
+    await chrome.evalPage(`globalThis.__trafficTest.mount(${JSON.stringify(TRAFFIC_CTX)})`);
+    await waitFor(() => chrome.evalPage<boolean>(`document.body.textContent.includes("alpha.example")`), "workbench loads traffic with default filter");
+    const workbenchText = await chrome.evalPage<string>(`document.body.textContent`);
+    assert.equal(workbenchText.includes("读取默认筛选失败"), false);
+
+    await chrome.evalPage(`globalThis.__trafficTest.mount(${JSON.stringify(SETTINGS_CTX)})`);
+    await waitFor(() => chrome.evalPage<boolean>(`Boolean(document.querySelector(".settings-filter-grid"))`), "settings page renders default filter controls");
+    const settingsText = await chrome.evalPage<string>(`document.body.textContent`);
+    assert.equal(settingsText.includes("读取默认筛选失败"), false);
   } finally {
     await chrome.close();
   }

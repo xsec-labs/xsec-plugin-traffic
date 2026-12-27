@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "com.xsec.workspace.traffic",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "description": "XSEC proxy traffic workspace tools",
   "author": { "name": "XSEC" },
   "license": "MIT",
