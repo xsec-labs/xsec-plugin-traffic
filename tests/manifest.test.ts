@@ -13,7 +13,7 @@ const sourcePreflightPath = ".github/workflows/ci.yml";
 async function verifyManifestCapabilities(): Promise<void> {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const extension = manifest.extensions["com.xsec.desktop"];
-  assert.equal(manifest.version, "2.2.4");
+  assert.equal(manifest.version, "2.3.0");
   assert.equal(extension.schemaVersion, 3);
   const sourcePackage = JSON.parse(await readFile(packagePath, "utf8"));
   const catalogManifest = JSON.parse(await readFile(catalogManifestPath, "utf8"));
@@ -23,6 +23,8 @@ async function verifyManifestCapabilities(): Promise<void> {
   assert.equal(extension.engines.pluginApi, "^2.0.0");
   assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.0\.0"/u);
   assert.deepEqual(Object.keys(extension.permissions).sort(), [
+    "mcp.servers.register",
+    "native.execute",
     "pluginData.read",
     "pluginData.write",
     "proxy.ca.manage",
@@ -32,6 +34,9 @@ async function verifyManifestCapabilities(): Promise<void> {
     "workspace.composer.write",
     "workspace.tool.open",
   ]);
+  const mcpManifest = JSON.parse(await readFile("mcp.json", "utf8"));
+  assert.equal(mcpManifest.mcpServers.traffic.type, "stdio");
+  assert.equal(mcpManifest.mcpServers.traffic.command, "./bin/traffic-mcp");
   assert.deepEqual(extension.frontendApi.methods["host.net.proxy.traffic.replay"], { capability: "proxy.traffic.replay", binding: "session", timeoutClass: "longRunning" });
   assert.deepEqual(extension.frontendApi.methods["host.net.proxy.traffic.body"], { capability: "proxy.traffic.read", binding: "session", timeoutClass: "longRunning" });
   assert.deepEqual(extension.frontendApi.methods["host.workspace.composer.insert"], { capability: "workspace.composer.write", binding: "session", timeoutClass: "short" });

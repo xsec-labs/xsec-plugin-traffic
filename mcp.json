@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "traffic": {
+      "type": "stdio",
+      "command": "./bin/traffic-mcp",
+      "cwd": "${PLUGIN_DATA}"
+    }
+  }
+}
