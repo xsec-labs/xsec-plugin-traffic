@@ -31,6 +31,25 @@ jobs:
         run: |
           test -f plugin.json
           test -f .codex-plugin/plugin.json
+          test -f mcp.json
+
+  sidecar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.0"
+          cache-dependency-path: sidecar/go.sum
+      - name: Run traffic-mcp sidecar tests
+        working-directory: sidecar
+        run: go test ./... -v
+      - name: Cross-compile traffic-mcp for darwin/arm64, linux/amd64, windows/amd64
+        working-directory: sidecar
+        run: |
+          GOOS=darwin GOARCH=arm64 go build -o /tmp/traffic-mcp-darwin-arm64 ./cmd/traffic-mcp
+          GOOS=linux GOARCH=amd64 go build -o /tmp/traffic-mcp-linux-amd64 ./cmd/traffic-mcp
+          GOOS=windows GOARCH=amd64 go build -o /tmp/traffic-mcp-windows-amd64.exe ./cmd/traffic-mcp
 
   source-preflight:
     needs: manifest

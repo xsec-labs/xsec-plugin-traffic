@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "com.xsec.workspace.traffic",
-  "version": "2.2.4",
+  "version": "2.3.0",
   "description": "XSEC proxy traffic workspace tools",
   "author": { "name": "XSEC" },
   "license": "MIT",
@@ -16,6 +16,8 @@
       "entrypoints": { "frontend": "./com.xsec.desktop/frontend/index.js" },
       "activationEvents": ["onWorkspaceTool:traffic", "onWorkspaceTool:traffic-replay", "onWorkspaceTool:request-detail", "onSettingsPage:traffic"],
       "permissions": {
+        "mcp.servers.register": {},
+        "native.execute": {},
         "proxy.traffic.read": {},
         "proxy.traffic.replay": {},
         "proxy.ca.manage": {},
