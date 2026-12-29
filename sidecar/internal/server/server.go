@@ -20,7 +20,7 @@ import (
 
 const (
 	ServerName = "xsec-traffic-mcp"
-	Version    = "2.3.0"
+	Version    = "2.4.1"
 )
 
 // Server serves traffic capture query and replay tools over stdio MCP.
