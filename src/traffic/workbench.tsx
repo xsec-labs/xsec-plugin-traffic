@@ -1,3 +1,4 @@
+import { sourceTitle } from "../format";
 import { flowSnapshot, requestRaw, responseRaw } from "../proxy";
 import type { PluginHost, TrafficDetail, WorkspaceToolContext } from "../types";
 import type { RegisterSerializer } from "../view-state";
@@ -71,7 +72,7 @@ function TrafficTableArea({ model }: { model: WorkbenchModel }) {
 /** Render the selected traffic component. */
 function SelectedTraffic({ selected }: { selected: TrafficDetail | null | undefined }) {
   if (!selected) return <span>选择一条流量查看报文</span>;
-  const source = selected.capture_source === "replay" ? "重放结果" : "代理捕获";
+  const source = sourceTitle(selected.capture_source);
   return <><strong>{selected.method} {selected.host}</strong><span>{source}</span></>;
 }
 

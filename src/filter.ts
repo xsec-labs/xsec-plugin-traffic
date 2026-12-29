@@ -6,7 +6,7 @@ export const MIME_CATEGORIES: readonly MimeCategory[] = [
 export const STATUS_CLASSES: readonly StatusClass[] = [
   "informational", "success", "redirection", "clientError", "serverError",
 ];
-export const TRAFFIC_SOURCES: readonly TrafficSource[] = ["proxy", "replay"];
+export const TRAFFIC_SOURCES: readonly TrafficSource[] = ["proxy", "agent", "plugin", "replay"];
 export const DEFAULT_SHOW_ONLY_EXTENSIONS = "asp,aspx,jsp,php";
 export const DEFAULT_HIDDEN_EXTENSIONS = "gif,jpg,png,ico,css,woff,woff2,ttf,svg";
 

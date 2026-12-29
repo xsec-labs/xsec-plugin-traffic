@@ -4,7 +4,7 @@ import type { FilterSettings, MimeCategory, StatusClass, TrafficSource } from ".
 
 const MIME_LABELS: Record<MimeCategory, string> = { html: "HTML", otherText: "其他文本 / JSON", script: "脚本", images: "图片", xml: "XML", css: "CSS 样式表", otherBinary: "其他二进制", unknown: "未知类型" };
 const STATUS_LABELS: Record<StatusClass, string> = { informational: "1xx（信息响应）", success: "2xx（成功）", redirection: "3xx（重定向）", clientError: "4xx（客户端错误）", serverError: "5xx（服务端错误）" };
-const SOURCE_LABELS: Record<TrafficSource, string> = { proxy: "代理捕获", replay: "重放结果" };
+const SOURCE_LABELS: Record<TrafficSource, string> = { proxy: "代理捕获", agent: "Agent 命令行", plugin: "插件", replay: "重放结果" };
 
 /** Add or remove one enum value while preserving list order. */
 function toggle<T extends string>(items: T[], value: T, checked: boolean): T[] {

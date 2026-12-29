@@ -36,7 +36,7 @@ export type MimeCategory =
   | "html" | "script" | "xml" | "otherText"
   | "css" | "images" | "otherBinary" | "unknown";
 export type StatusClass = "informational" | "success" | "redirection" | "clientError" | "serverError";
-export type TrafficSource = "proxy" | "replay";
+export type TrafficSource = "proxy" | "agent" | "plugin" | "replay";
 
 export type TrafficFilter = {
   onlyInScope: boolean;
