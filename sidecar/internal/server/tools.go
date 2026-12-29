@@ -97,7 +97,7 @@ func toolDescriptors() []*mcpsdk.Tool {
 }
 
 func contextHandleFrom(meta map[string]any) string {
-	for _, key := range []string{"xsecContextHandle", "contextHandle", "hostToken"} {
+	for _, key := range []string{"com.xsec.desktop/contextHandle", "xsecContextHandle", "contextHandle", "hostToken"} {
 		if raw, ok := meta[key].(string); ok && strings.TrimSpace(raw) != "" {
 			return strings.TrimSpace(raw)
 		}
