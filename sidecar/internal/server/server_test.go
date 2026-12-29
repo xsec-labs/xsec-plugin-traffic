@@ -92,7 +92,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	// 4. Execute traffic_replay with valid token -> succeeds & persists flow + attempt.
 	res, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name: "traffic_replay",
-		Meta: sdk.Meta{"xsecContextHandle": "valid-tok"},
+		Meta: sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
 		Arguments: map[string]any{
 			"sourceFlowId": "flw_src_1",
 			"rawRequest":   "GET /hello HTTP/1.1\r\nHost: app.test\r\n\r\n",
@@ -115,7 +115,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	// 5. Verify traffic_replay_attempts returns the stored attempt.
 	attRes, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name:      "traffic_replay_attempts",
-		Meta:      sdk.Meta{"xsecContextHandle": "valid-tok"},
+		Meta:      sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
 		Arguments: map[string]any{"sourceFlowId": "flw_src_1"},
 	})
 	if err != nil || attRes.IsError {
@@ -129,7 +129,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	allowTarget = false
 	denied, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name: "traffic_replay",
-		Meta: sdk.Meta{"xsecContextHandle": "valid-tok"},
+		Meta: sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
 		Arguments: map[string]any{
 			"sourceFlowId": "flw_src_1",
 			"rawRequest":   "GET /blocked HTTP/1.1\r\nHost: app.test\r\n\r\n",
