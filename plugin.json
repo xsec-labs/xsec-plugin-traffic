@@ -1,20 +1,35 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "com.xsec.workspace.traffic",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "XSEC proxy traffic workspace tools",
-  "author": { "name": "XSEC" },
+  "author": {
+    "name": "XSEC"
+  },
   "license": "MIT",
   "extensions": {
     "com.xsec.desktop": {
       "schemaVersion": 3,
       "displayName": "抓包流量",
-      "displayNameI18n": { "en": "Proxy Traffic", "zh-CN": "抓包流量" },
+      "displayNameI18n": {
+        "en": "Proxy Traffic",
+        "zh-CN": "抓包流量"
+      },
       "publisher": "XSEC",
-      "icon": "plug",
-      "engines": { "xsec": ">=0.1.0", "pluginApi": "^2.0.0" },
-      "entrypoints": { "frontend": "./com.xsec.desktop/frontend/index.js" },
-      "activationEvents": ["onWorkspaceTool:traffic", "onWorkspaceTool:traffic-replay", "onWorkspaceTool:request-detail", "onSettingsPage:traffic"],
+      "icon": "./assets/icon.png",
+      "engines": {
+        "xsec": ">=0.1.0",
+        "pluginApi": "^2.3.0"
+      },
+      "entrypoints": {
+        "frontend": "./com.xsec.desktop/frontend/index.js"
+      },
+      "activationEvents": [
+        "onWorkspaceTool:traffic",
+        "onWorkspaceTool:traffic-replay",
+        "onWorkspaceTool:request-detail",
+        "onSettingsPage:traffic"
+      ],
       "permissions": {
         "mcp.servers.register": {},
         "native.execute": {},
@@ -31,28 +46,128 @@
         "version": 2,
         "module": "single-esm",
         "methods": {
-          "host.net.proxy.traffic.list": { "capability": "proxy.traffic.read", "binding": "session", "timeoutClass": "short" },
-          "host.net.proxy.traffic.get": { "capability": "proxy.traffic.read", "binding": "session", "timeoutClass": "short" },
-          "host.net.proxy.traffic.body": { "capability": "proxy.traffic.read", "binding": "session", "timeoutClass": "longRunning" },
-          "host.net.proxy.traffic.replay": { "capability": "proxy.traffic.replay", "binding": "session", "timeoutClass": "longRunning" },
-          "host.workspace.composer.insert": { "capability": "workspace.composer.write", "binding": "session", "timeoutClass": "short" },
-          "host.workspace.tool.open": { "capability": "workspace.tool.open", "binding": "session", "timeoutClass": "short" },
-          "host.config.get": { "capability": "pluginData.read", "binding": "plugin", "timeoutClass": "short" },
-          "host.config.set": { "capability": "pluginData.write", "binding": "plugin", "timeoutClass": "short" },
-          "host.net.proxy.ca.status": { "capability": "proxy.ca.manage", "binding": "plugin", "timeoutClass": "short" },
-          "host.net.proxy.ca.install": { "capability": "proxy.ca.manage", "binding": "plugin", "timeoutClass": "interactiveDialog" },
-          "host.net.proxy.passive.list": { "capability": "proxy.passive.manage", "binding": "session", "timeoutClass": "short" },
-          "host.net.proxy.passive.update": { "capability": "proxy.passive.manage", "binding": "session", "timeoutClass": "short" }
+          "host.net.proxy.traffic.list": {
+            "capability": "proxy.traffic.read",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.net.proxy.traffic.get": {
+            "capability": "proxy.traffic.read",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.net.proxy.traffic.body": {
+            "capability": "proxy.traffic.read",
+            "binding": "session",
+            "timeoutClass": "longRunning"
+          },
+          "host.net.proxy.traffic.replay": {
+            "capability": "proxy.traffic.replay",
+            "binding": "session",
+            "timeoutClass": "longRunning"
+          },
+          "host.workspace.composer.insert": {
+            "capability": "workspace.composer.write",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.workspace.tool.open": {
+            "capability": "workspace.tool.open",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.config.get": {
+            "capability": "pluginData.read",
+            "binding": "plugin",
+            "timeoutClass": "short"
+          },
+          "host.config.set": {
+            "capability": "pluginData.write",
+            "binding": "plugin",
+            "timeoutClass": "short"
+          },
+          "host.net.proxy.ca.status": {
+            "capability": "proxy.ca.manage",
+            "binding": "plugin",
+            "timeoutClass": "short"
+          },
+          "host.net.proxy.ca.install": {
+            "capability": "proxy.ca.manage",
+            "binding": "plugin",
+            "timeoutClass": "interactiveDialog"
+          },
+          "host.net.proxy.passive.list": {
+            "capability": "proxy.passive.manage",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.net.proxy.passive.update": {
+            "capability": "proxy.passive.manage",
+            "binding": "session",
+            "timeoutClass": "short"
+          }
         }
       },
       "contributes": {
         "workspaceTools": {
-          "traffic": { "title": "抓包流量", "icon": "plug", "scope": "session", "launchable": true, "policy": "singleton", "surface": "edge-to-edge", "retain": "always", "preferredSideWidth": 880, "preferredBottomHeight": 480, "surfaces": ["interactive-dock", "batch-observe"] },
-          "traffic-replay": { "title": "流量重放", "icon": "plug", "scope": "entity", "launchable": false, "policy": "entity-singleton", "surface": "edge-to-edge", "retain": "always", "preferredSideWidth": 880, "preferredBottomHeight": 480, "statePolicy": { "maxBytes": 8388608, "overflowProtect": true }, "surfaces": ["interactive-dock", "batch-observe"] },
-          "request-detail": { "title": "请求详情", "icon": "plug", "scope": "entity", "launchable": false, "policy": "entity-singleton", "surface": "standard", "retain": "active", "preferredSideWidth": 560, "preferredBottomHeight": 360, "surfaces": ["interactive-dock", "batch-observe"] }
+          "traffic": {
+            "title": "抓包流量",
+            "icon": "./assets/icon.png",
+            "scope": "session",
+            "launchable": true,
+            "policy": "singleton",
+            "surface": "edge-to-edge",
+            "retain": "always",
+            "preferredSideWidth": 880,
+            "preferredBottomHeight": 480,
+            "surfaces": [
+              "interactive-dock",
+              "batch-observe"
+            ]
+          },
+          "traffic-replay": {
+            "title": "流量重放",
+            "icon": "./assets/icon.png",
+            "scope": "entity",
+            "launchable": false,
+            "policy": "entity-singleton",
+            "surface": "edge-to-edge",
+            "retain": "always",
+            "preferredSideWidth": 880,
+            "preferredBottomHeight": 480,
+            "statePolicy": {
+              "maxBytes": 8388608,
+              "overflowProtect": true
+            },
+            "surfaces": [
+              "interactive-dock",
+              "batch-observe"
+            ]
+          },
+          "request-detail": {
+            "title": "请求详情",
+            "icon": "./assets/icon.png",
+            "scope": "entity",
+            "launchable": false,
+            "policy": "entity-singleton",
+            "surface": "standard",
+            "retain": "active",
+            "preferredSideWidth": 560,
+            "preferredBottomHeight": 360,
+            "surfaces": [
+              "interactive-dock",
+              "batch-observe"
+            ]
+          }
         },
         "settingsPages": {
-          "traffic": { "title": "抓包流量", "group": "plugins", "page": "traffic", "icon": "plug", "order": 150 }
+          "traffic": {
+            "title": "抓包流量",
+            "group": "plugins",
+            "page": "traffic",
+            "icon": "./assets/icon.png",
+            "order": 150
+          }
         }
       }
     }
