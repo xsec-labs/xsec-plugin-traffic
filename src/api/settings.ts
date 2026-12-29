@@ -45,9 +45,25 @@ function settingsToDomain(value: FilterSettings) {
   };
 }
 
+const CURRENT_SOURCES_VERSION = 2;
+const LEGACY_ADDED_SOURCES = ["agent", "plugin"] as const;
+
+/** Normalize legacy settings saved before agent/plugin sources existed so new traffic is not hidden. */
+function upgradeLegacySources(sources: unknown, sourcesVersion: unknown): unknown {
+  if (typeof sourcesVersion === "number" && sourcesVersion >= CURRENT_SOURCES_VERSION) return sources;
+  if (!Array.isArray(sources) || !sources.includes("proxy")) return sources;
+  const upgraded = [...sources];
+  for (const item of LEGACY_ADDED_SOURCES) {
+    if (!upgraded.includes(item)) upgraded.push(item);
+  }
+  return upgraded;
+}
+
 /** Parse the host settings response into the Traffic settings model. */
 function settingsResponse(value: unknown): FilterSettings {
-  return domainToSettings(object(value, "流量设置").filter);
+  const row = object(value, "流量设置");
+  const filter = object(row.filter, "默认筛选");
+  return domainToSettings({ ...filter, sources: upgradeLegacySources(filter.sources, row.sourcesVersion) });
 }
 
 /** Load settings through the host boundary. */
@@ -60,7 +76,7 @@ export async function loadSettings(host: PluginHost): Promise<FilterSettings> {
 /** Persist settings through the host boundary. */
 export async function saveSettings(host: PluginHost, filter: FilterSettings): Promise<FilterSettings> {
   return loggedAction("traffic.settings.filter.save", {}, async () => {
-    const payload = { filter: settingsToDomain(filter) };
+    const payload = { sourcesVersion: CURRENT_SOURCES_VERSION, filter: settingsToDomain(filter) };
     const res = await host.request("host.config.set", { key: "settings", value: payload });
     const row = object(res, "流量设置");
     if (!boolean(row.ok, "流量设置保存结果")) throw new Error("保存默认筛选未生效");

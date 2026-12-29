@@ -13,6 +13,8 @@ test("table formatters preserve the legacy traffic labels", () => {
   assert.equal(mimeLabel("otherText"), "文本 / JSON");
   assert.equal(sourceLabel("proxy"), "代理");
   assert.equal(sourceLabel("replay"), "重放");
+  assert.equal(sourceLabel("agent"), "命令行");
+  assert.equal(sourceLabel("plugin"), "插件");
   assert.equal(extensionLabel(".js"), ".js");
   assert.equal(extensionLabel(null), "—");
 });

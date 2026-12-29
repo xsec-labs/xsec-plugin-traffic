@@ -44,7 +44,14 @@ export function mimeLabel(value: TrafficSummary["mime_category"]): string {
 
 /** Map a traffic source to its accepted table label. */
 export function sourceLabel(value: string): string {
-  return value === "replay" ? "重放" : value === "proxy" ? "代理" : value || "未知";
+  const labels: Record<string, string> = { proxy: "代理", agent: "命令行", plugin: "插件", replay: "重放" };
+  return labels[value] ?? (value || "未知");
+}
+
+/** Map a traffic source to its full display title. */
+export function sourceTitle(value: string): string {
+  const titles: Record<string, string> = { proxy: "代理捕获", agent: "Agent 命令行", plugin: "插件", replay: "重放结果" };
+  return titles[value] ?? (value || "未知来源");
 }
 
 /** Format an optional extension with the accepted empty placeholder. */

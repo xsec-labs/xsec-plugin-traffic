@@ -35,7 +35,7 @@ test("loadSettings returns default filter when host.config.get reports found: fa
   assert.deepEqual(settings, defaultFilterSettings());
 });
 
-test("loadSettings parses saved filter when host.config.get reports found: true", async () => {
+test("loadSettings upgrades legacy stored filter to include agent and plugin sources", async () => {
   const host = hostWith(() => ({
     key: "settings",
     found: true,
@@ -46,11 +46,21 @@ test("loadSettings parses saved filter when host.config.get reports found: true"
   assert.equal(settings.hideWithoutResponse, true);
   assert.deepEqual(settings.mimeCategories, ["html", "script"]);
   assert.deepEqual(settings.statusClasses, ["success", "clientError"]);
-  assert.deepEqual(settings.sources, ["proxy"]);
+  assert.deepEqual(settings.sources, ["proxy", "agent", "plugin"]);
   assert.equal(settings.showOnlyExtensionsEnabled, true);
   assert.equal(settings.showOnlyExtensionsText, "php,jsp");
   assert.equal(settings.hideExtensionsEnabled, false);
   assert.equal(settings.hideExtensionsText, "png");
+});
+
+test("loadSettings preserves explicit opt-out when sourcesVersion >= 2", async () => {
+  const host = hostWith(() => ({
+    key: "settings",
+    found: true,
+    value: { sourcesVersion: 2, filter: SAVED_DOMAIN_FILTER },
+  }));
+  const settings = await loadSettings(host);
+  assert.deepEqual(settings.sources, ["proxy"]);
 });
 
 test("loadSettings fails fast when stored config is malformed or found flag is invalid", async () => {
@@ -88,13 +98,14 @@ test("saveSettings writes domain payload via host.config.set and returns normali
   assert.deepEqual(calls[0].params, {
     key: "settings",
     value: {
+      sourcesVersion: 2,
       filter: {
         onlyInScope: true,
         hideWithoutResponse: false,
         onlyParameterized: false,
         mimeCategories: ["html", "script", "xml", "otherText", "unknown"],
         statusClasses: ["informational", "success", "redirection", "clientError", "serverError"],
-        sources: ["proxy", "replay"],
+        sources: ["proxy", "agent", "plugin", "replay"],
         search: null,
         extensions: {
           showOnlyEnabled: true,
