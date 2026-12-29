@@ -16,9 +16,10 @@ concurrency:
 
 jobs:
   release:
-    uses: xsec-labs/xsec-plugins/.github/workflows/reusable-release-frontend.yml@main
+    uses: xsec-labs/xsec-plugins/.github/workflows/reusable-release-go-sidecar.yml@main
     with:
       plugin_id: "com.xsec.workspace.traffic"
+      sidecar_cmd: "traffic-mcp"
       package_manager: "pnpm"
       pnpm_version: "10.34.5"
       build_command: "pnpm run build"
