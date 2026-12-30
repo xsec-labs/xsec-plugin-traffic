@@ -84,10 +84,10 @@ jobs:
           if (manifest.name !== expectedId || typeof manifest.version !== "string" || !manifest.version) process.exit(1);
           const desktop = manifest.extensions?.["com.xsec.desktop"];
           if (!desktop || typeof desktop !== "object" || Array.isArray(desktop)) process.exit(1);
-          if (desktop.schemaVersion !== 3 || desktop.contributes?.agentTools !== undefined) process.exit(1);
+          if (desktop.schemaVersion !== 3) process.exit(1);
           const engines = desktop.engines;
           if (!engines || typeof engines !== "object" || Array.isArray(engines)) process.exit(1);
-          if (engines.xsec !== ">=0.1.0" || engines.pluginApi !== "^2.3.0") process.exit(1);
+          if (engines.xsec !== ">=0.1.0" || engines.pluginApi !== "^2.6.0") process.exit(1);
           const frontend = desktop.entrypoints?.frontend;
           if (typeof frontend !== "string" || !frontend.startsWith("./")) process.exit(1);
           const frontendTarget = realpathSync(resolve(pluginRoot, frontend));

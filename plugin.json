@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "com.xsec.workspace.traffic",
-  "version": "2.4.2",
+  "version": "2.5.0",
   "description": "XSEC proxy traffic workspace tools",
   "author": {
     "name": "XSEC"
@@ -19,7 +19,7 @@
       "icon": "activity",
       "engines": {
         "xsec": ">=0.1.0",
-        "pluginApi": "^2.3.0"
+        "pluginApi": "^2.6.0"
       },
       "entrypoints": {
         "frontend": "./com.xsec.desktop/frontend/index.js"
@@ -158,6 +158,56 @@
               "interactive-dock",
               "batch-observe"
             ]
+          }
+        },
+        "agentTools": {
+          "list": {
+            "mcpServer": "traffic",
+            "mcpTool": "traffic_list",
+            "workspaceToolId": "traffic",
+            "permission": "proxy.traffic.read",
+            "roles": [
+              "parent",
+              "sub"
+            ],
+            "readOnly": {
+              "textArguments": [
+                "search"
+              ]
+            }
+          },
+          "get": {
+            "mcpServer": "traffic",
+            "mcpTool": "traffic_get",
+            "workspaceToolId": "traffic",
+            "permission": "proxy.traffic.read",
+            "roles": [
+              "parent",
+              "sub"
+            ],
+            "readOnly": {}
+          },
+          "replay": {
+            "mcpServer": "traffic",
+            "mcpTool": "traffic_replay",
+            "workspaceToolId": "traffic",
+            "permission": "proxy.traffic.replay",
+            "roles": [
+              "parent",
+              "sub"
+            ],
+            "timeoutClass": "longRunning"
+          },
+          "replay-attempts": {
+            "mcpServer": "traffic",
+            "mcpTool": "traffic_replay_attempts",
+            "workspaceToolId": "traffic",
+            "permission": "proxy.traffic.read",
+            "roles": [
+              "parent",
+              "sub"
+            ],
+            "readOnly": {}
           }
         },
         "settingsPages": {
