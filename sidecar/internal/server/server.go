@@ -12,21 +12,27 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/hostrpc"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/mcpsdk"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/replay"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/store"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
 	ServerName = "xsec-traffic-mcp"
 	Version    = "2.4.1"
+
+	// HostTimeout bounds one Host call.
+	HostTimeout = 15 * time.Second
+
+	methodTargetAuthorize = "host.net.proxy.target.authorize"
+	methodProxyResolve    = "host.net.proxy.endpoint.resolve"
 )
 
 // Server serves traffic capture query and replay tools over stdio MCP.
 type Server struct {
 	store     *store.Store
-	host      *hostrpc.Client
+	host      *hostsdk.Client
 	transport http.RoundTripper
 	mcp       *mcpsdk.StdioServer
 }
@@ -34,7 +40,7 @@ type Server struct {
 // Options configures a Server.
 type Options struct {
 	Store     *store.Store
-	Host      *hostrpc.Client
+	Host      *hostsdk.Client
 	Transport http.RoundTripper
 }
 
@@ -84,30 +90,30 @@ func (s *Server) handleCall(ctx context.Context, req *mcpsdk.CallToolRequest) (*
 	return toolResult(payload)
 }
 
-func (s *Server) resolveScope(ctx context.Context, req *mcpsdk.CallToolRequest) (hostrpc.HostContext, string, error) {
+func (s *Server) resolveScope(ctx context.Context, req *mcpsdk.CallToolRequest) (hostsdk.Context, string, error) {
 	if s.host == nil {
-		return hostrpc.HostContext{
+		return hostsdk.Context{
 			ProjectID:    "standalone",
 			AssignmentID: "standalone",
 			SessionID:    "standalone",
 			Role:         "parent",
 		}, "", nil
 	}
-	token := contextHandleFrom(req.Params.Meta)
+	token := hostsdk.Handle(req.Params.Meta)
 	if token == "" {
-		return hostrpc.HostContext{}, "", errors.New("embedded traffic-mcp requires a Host context token")
+		return hostsdk.Context{}, "", errors.New("embedded traffic-mcp requires a Host context token")
 	}
 	hc, err := s.host.ResolveContext(ctx, token, req.Params.Name)
 	if err != nil {
-		return hostrpc.HostContext{}, "", err
+		return hostsdk.Context{}, "", err
 	}
 	if hc.SessionID == "" || hc.ProjectID == "" || hc.AssignmentID == "" {
-		return hostrpc.HostContext{}, "", errors.New("Host context is missing project, assignment, or session binding")
+		return hostsdk.Context{}, "", errors.New("Host context is missing project, assignment, or session binding")
 	}
 	return hc, token, nil
 }
 
-func (s *Server) dispatch(ctx context.Context, scope hostrpc.HostContext, token, name string, args json.RawMessage) (any, error) {
+func (s *Server) dispatch(ctx context.Context, scope hostsdk.Context, token, name string, args json.RawMessage) (any, error) {
 	switch name {
 	case "traffic_replay":
 		return s.handleReplay(ctx, scope, token, args)
@@ -124,7 +130,7 @@ func (s *Server) dispatch(ctx context.Context, scope hostrpc.HostContext, token,
 	}
 }
 
-func (s *Server) handleReplay(ctx context.Context, scope hostrpc.HostContext, token string, rawArgs json.RawMessage) (any, error) {
+func (s *Server) handleReplay(ctx context.Context, scope hostsdk.Context, token string, rawArgs json.RawMessage) (any, error) {
 	var in replay.Input
 	if err := decodeStrict(rawArgs, &in); err != nil {
 		return nil, err
@@ -150,11 +156,24 @@ func (s *Server) authorizeAndResolveProxy(ctx context.Context, token, targetURL 
 	if s.host == nil {
 		return nil, "", nil
 	}
-	if err := s.host.AuthorizeTarget(ctx, token, targetURL); err != nil {
+	var target struct {
+		Allowed bool `json:"allowed"`
+	}
+	if err := s.host.Call(ctx, token, methodTargetAuthorize, map[string]string{"targetUrl": targetURL}, &target); err != nil {
 		return nil, "", err
 	}
-	ep, err := s.host.ResolveProxyEndpoint(ctx, token)
-	if err != nil {
+	if !target.Allowed {
+		return nil, "", errors.New("the Host did not authorize this target")
+	}
+	var ep struct {
+		Active           bool   `json:"active"`
+		BrowserSessionID string `json:"browserSessionId"`
+		Endpoint         string `json:"endpoint"`
+		Username         string `json:"username"`
+		Password         string `json:"password"`
+		CAPEM            string `json:"caPem"`
+	}
+	if err := s.host.Call(ctx, token, methodProxyResolve, struct{}{}, &ep); err != nil {
 		return nil, "", err
 	}
 	if !ep.Active {
@@ -170,7 +189,7 @@ func (s *Server) authorizeAndResolveProxy(ctx context.Context, token, targetURL 
 
 func (s *Server) executeAndPersistReplay(
 	ctx context.Context,
-	scope hostrpc.HostContext,
+	scope hostsdk.Context,
 	in replay.Input,
 	plan replay.Plan,
 	proxyCfg *replay.ProxyConfig,
@@ -196,7 +215,7 @@ func (s *Server) executeAndPersistReplay(
 
 func (s *Server) recordFailedAttempt(
 	ctx context.Context,
-	scope hostrpc.HostContext,
+	scope hostsdk.Context,
 	replayID, browserSessionID string,
 	in replay.Input,
 	plan replay.Plan,
@@ -220,7 +239,7 @@ func (s *Server) recordFailedAttempt(
 	return fmt.Errorf("重放失败：%w", cause)
 }
 
-func buildReplayFlow(scope hostrpc.HostContext, sourceFlowID string, plan replay.Plan, resp replay.Response, ts int64) store.Flow {
+func buildReplayFlow(scope hostsdk.Context, sourceFlowID string, plan replay.Plan, resp replay.Response, ts int64) store.Flow {
 	parsedURL, _ := url.Parse(plan.TargetURL)
 	reqHeaders := make([][2]string, 0, len(plan.Parsed.Headers)+1)
 	if plan.Parsed.HostHeader != "" {
@@ -261,7 +280,7 @@ func buildReplayFlow(scope hostrpc.HostContext, sourceFlowID string, plan replay
 }
 
 func buildCompletedAttempt(
-	scope hostrpc.HostContext,
+	scope hostsdk.Context,
 	replayID, browserSessionID, resultFlowID string,
 	in replay.Input,
 	plan replay.Plan,

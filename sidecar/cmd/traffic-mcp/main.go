@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/hostrpc"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/mcpsdk"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/server"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/store"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const pluginDataEnv = "PLUGIN_DATA"
@@ -27,9 +27,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var hostClient *hostrpc.Client
-	if endpoint, ok := hostrpc.EndpointFromEnv(); ok && endpoint != "" {
-		hostClient, err = hostrpc.New(endpoint)
+	var hostClient *hostsdk.Client
+	if endpoint, ok := hostsdk.EndpointFromEnv(); ok && endpoint != "" {
+		hostClient, err = hostsdk.New(endpoint, server.HostTimeout)
 		if err != nil {
 			return err
 		}

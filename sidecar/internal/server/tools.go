@@ -11,12 +11,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/hostrpc"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/mcpsdk"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/store"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
-func (s *Server) handleReplayAttempts(ctx context.Context, scope hostrpc.HostContext, rawArgs json.RawMessage) (any, error) {
+func (s *Server) handleReplayAttempts(ctx context.Context, scope hostsdk.Context, rawArgs json.RawMessage) (any, error) {
 	var in struct {
 		SourceFlowID string `json:"sourceFlowId"`
 	}
@@ -33,7 +33,7 @@ func (s *Server) handleReplayAttempts(ctx context.Context, scope hostrpc.HostCon
 	return map[string]any{"attempts": attempts}, nil
 }
 
-func (s *Server) handleList(ctx context.Context, scope hostrpc.HostContext, rawArgs json.RawMessage) (any, error) {
+func (s *Server) handleList(ctx context.Context, scope hostsdk.Context, rawArgs json.RawMessage) (any, error) {
 	var in struct {
 		Limit int `json:"limit"`
 	}
@@ -49,7 +49,7 @@ func (s *Server) handleList(ctx context.Context, scope hostrpc.HostContext, rawA
 	return map[string]any{"items": flows, "nextCursor": nil}, nil
 }
 
-func (s *Server) handleGet(ctx context.Context, scope hostrpc.HostContext, rawArgs json.RawMessage) (any, error) {
+func (s *Server) handleGet(ctx context.Context, scope hostsdk.Context, rawArgs json.RawMessage) (any, error) {
 	var in struct {
 		FlowID string `json:"flowId"`
 	}
@@ -62,7 +62,7 @@ func (s *Server) handleGet(ctx context.Context, scope hostrpc.HostContext, rawAr
 	return s.store.GetFlow(ctx, scope.SessionID, in.FlowID)
 }
 
-func (s *Server) handleIngest(ctx context.Context, scope hostrpc.HostContext, rawArgs json.RawMessage) (any, error) {
+func (s *Server) handleIngest(ctx context.Context, scope hostsdk.Context, rawArgs json.RawMessage) (any, error) {
 	var f store.Flow
 	if err := decodeStrict(rawArgs, &f); err != nil {
 		return nil, err
@@ -94,15 +94,6 @@ func toolDescriptors() []*mcpsdk.Tool {
 		{Name: "traffic_get", Description: "Get a single flow stored in PLUGIN_DATA for the current session.", InputSchema: objSchema},
 		{Name: "traffic_ingest", Description: "Persist a captured flow into PLUGIN_DATA for the current session.", InputSchema: objSchema},
 	}
-}
-
-func contextHandleFrom(meta map[string]any) string {
-	for _, key := range []string{"com.xsec.desktop/contextHandle", "xsecContextHandle", "contextHandle", "hostToken"} {
-		if raw, ok := meta[key].(string); ok && strings.TrimSpace(raw) != "" {
-			return strings.TrimSpace(raw)
-		}
-	}
-	return ""
 }
 
 func decodeStrict(raw json.RawMessage, dst any) error {
