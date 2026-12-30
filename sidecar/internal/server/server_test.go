@@ -12,8 +12,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/hostrpc"
 	"github.com/xsec-labs/xsec-plugin-traffic/sidecar/internal/store"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testing.T) {
@@ -42,18 +42,18 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		switch req.Method {
-		case hostrpc.MethodContextResolve:
+		case "host.context.resolve":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"jsonrpc": "2.0", "id": req.ID,
 				"result": map[string]any{"pluginId": "com.xsec.workspace.traffic", "projectId": "prj-1", "assignmentId": "asg-1", "sessionId": "sess-1", "role": "parent"},
 			})
-		case hostrpc.MethodNetProxyTargetAuthorize:
+		case methodTargetAuthorize:
 			if !allowTarget {
 				_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -32002, "message": "target refused by host"}})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{"allowed": true}})
-		case hostrpc.MethodNetProxyEndpointResolve:
+		case methodProxyResolve:
 			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{"active": false}})
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -32601, "message": "unknown"}})
@@ -68,7 +68,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 		t.Fatal(err)
 	}
 	defer st.Close()
-	hc, err := hostrpc.New(hostSrv.URL)
+	hc, err := hostsdk.New(hostSrv.URL+"/plugin-host-rpc", HostTimeout)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	// 4. Execute traffic_replay with valid token -> succeeds & persists flow + attempt.
 	res, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name: "traffic_replay",
-		Meta: sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
+		Meta: sdk.Meta{hostsdk.ContextHandleMetaKey: "valid-tok"},
 		Arguments: map[string]any{
 			"sourceFlowId": "flw_src_1",
 			"rawRequest":   "GET /hello HTTP/1.1\r\nHost: app.test\r\n\r\n",
@@ -115,7 +115,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	// 5. Verify traffic_replay_attempts returns the stored attempt.
 	attRes, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name:      "traffic_replay_attempts",
-		Meta:      sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
+		Meta:      sdk.Meta{hostsdk.ContextHandleMetaKey: "valid-tok"},
 		Arguments: map[string]any{"sourceFlowId": "flw_src_1"},
 	})
 	if err != nil || attRes.IsError {
@@ -129,7 +129,7 @@ func TestEmbeddedTrafficReplayAuthorizesWithHostAndPersistsInPluginData(t *testi
 	allowTarget = false
 	denied, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name: "traffic_replay",
-		Meta: sdk.Meta{"com.xsec.desktop/contextHandle": "valid-tok"},
+		Meta: sdk.Meta{hostsdk.ContextHandleMetaKey: "valid-tok"},
 		Arguments: map[string]any{
 			"sourceFlowId": "flw_src_1",
 			"rawRequest":   "GET /blocked HTTP/1.1\r\nHost: app.test\r\n\r\n",
