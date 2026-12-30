@@ -20,7 +20,7 @@ import (
 
 const (
 	ServerName = "xsec-traffic-mcp"
-	Version    = "2.4.1"
+	Version    = "2.4.2"
 
 	// HostTimeout bounds one Host call.
 	HostTimeout = 15 * time.Second
