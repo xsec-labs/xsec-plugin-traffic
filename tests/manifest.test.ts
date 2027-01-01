@@ -13,15 +13,15 @@ const sourcePreflightPath = ".github/workflows/ci.yml";
 async function verifyManifestCapabilities(): Promise<void> {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const extension = manifest.extensions["com.xsec.desktop"];
-  assert.equal(manifest.version, "2.4.2");
+  assert.equal(manifest.version, "2.5.0");
   assert.equal(extension.schemaVersion, 3);
   const sourcePackage = JSON.parse(await readFile(packagePath, "utf8"));
   const catalogManifest = JSON.parse(await readFile(catalogManifestPath, "utf8"));
   assert.equal(sourcePackage.version, manifest.version);
   assert.equal(catalogManifest.name, manifest.name);
   assert.equal(catalogManifest.version, manifest.version);
-  assert.equal(extension.engines.pluginApi, "^2.3.0");
-  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.3\.0"/u);
+  assert.equal(extension.engines.pluginApi, "^2.6.0");
+  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.6\.0"/u);
   assert.deepEqual(Object.keys(extension.permissions).sort(), [
     "mcp.servers.register",
     "native.execute",
@@ -43,7 +43,10 @@ async function verifyManifestCapabilities(): Promise<void> {
   assert.deepEqual(extension.frontendApi.methods["host.workspace.tool.open"], { capability: "workspace.tool.open", binding: "session", timeoutClass: "short" });
   assert.deepEqual(extension.contributes.workspaceTools["traffic-replay"].statePolicy, { maxBytes: 8388608, overflowProtect: true });
   assert.equal(extension.entrypoints.native, undefined);
-  assert.equal(extension.contributes.agentTools, undefined);
+  const agentTools = Object.values(extension.contributes.agentTools) as { mcpTool: string; readOnly?: object }[];
+  const sidecarTools = [...(await readFile("sidecar/internal/server/tools.go", "utf8")).matchAll(/describe\("(\w+)"/gu)].map((match) => match[1]);
+  assert.deepEqual(agentTools.map((tool) => tool.mcpTool).sort(), sidecarTools.sort());
+  assert.deepEqual(agentTools.filter((tool) => tool.readOnly === undefined).map((tool) => tool.mcpTool), ["traffic_replay"]);
 }
 
 /** Verify every restored Traffic surface remains contributed and activated. */
