@@ -20,6 +20,11 @@ export function PluginApp({ host, context, registerSerializer }: {
   if (context.kind === "settings-page") return <SettingsPage host={host} registerSerializer={registerSerializer} />;
   const instanceKey = workspaceInstanceKey(context);
   if (context.tool.kind === "traffic") return <Workbench key={instanceKey} host={host} context={context} registerSerializer={registerSerializer} />;
+  if (context.tool.kind === "traffic-host") {
+    const trafficHost = context.tool.entityId;
+    if (!trafficHost) return <EmptyState>当前工具没有绑定主机</EmptyState>;
+    return <Workbench key={instanceKey} host={host} context={context} trafficHost={trafficHost} registerSerializer={registerSerializer} />;
+  }
   const flowId = context.tool.entityId;
   if (!flowId) return <EmptyState>当前工具没有绑定流量</EmptyState>;
   if (context.tool.kind === "request-detail") return <DetailPage key={instanceKey} host={host} flowId={flowId} />;

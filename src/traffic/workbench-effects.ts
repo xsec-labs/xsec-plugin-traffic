@@ -1,17 +1,22 @@
 import { useEffect } from "preact/hooks";
 import { getTraffic, listTraffic } from "../api/traffic";
 import { loadSettings } from "../api/settings";
+import { allTypesFilterSettings } from "../filter";
 import type { PluginHost, TrafficFilter } from "../types";
 import { shouldClearNewTraffic, type WorkbenchState } from "./workbench-state";
 
 const EVENT_COALESCE_MS = 180;
 
-/** Load persisted traffic filters and refresh them after settings changes. */
-export function useSettingsEffect({ host, state }: { host: PluginHost; state: WorkbenchState }) {
+/**
+ * Load persisted traffic filters and refresh them after settings changes.
+ * With allTypes the saved defaults are not used: they hide some content types.
+ */
+export function useSettingsEffect({ host, state, allTypes }: { host: PluginHost; state: WorkbenchState; allTypes: boolean }) {
   useEffect(() => {
     let active = true;
     state.setError(null); state.setLoading(true);
-    void loadSettings(host).then((value) => {
+    const defaults = allTypes ? Promise.resolve(allTypesFilterSettings()) : loadSettings(host);
+    void defaults.then((value) => {
       if (!active) return;
       const restored = state.pendingRestoreRef.current;
       state.pendingRestoreRef.current = undefined;
@@ -26,7 +31,7 @@ export function useSettingsEffect({ host, state }: { host: PluginHost; state: Wo
       state.setError(`读取默认筛选失败：${String(reason)}`); state.setLoading(false);
     });
     return () => { active = false; };
-  }, [host, state.resetPagination, state.settingsRevision]);
+  }, [host, allTypes, state.resetPagination, state.settingsRevision]);
 }
 
 /** Serialize paginated traffic-list requests for the active filter and cursor. */

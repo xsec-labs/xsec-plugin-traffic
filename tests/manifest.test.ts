@@ -13,15 +13,15 @@ const sourcePreflightPath = ".github/workflows/ci.yml";
 async function verifyManifestCapabilities(): Promise<void> {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const extension = manifest.extensions["com.xsec.desktop"];
-  assert.equal(manifest.version, "2.5.0");
+  assert.equal(manifest.version, "2.6.0");
   assert.equal(extension.schemaVersion, 3);
   const sourcePackage = JSON.parse(await readFile(packagePath, "utf8"));
   const catalogManifest = JSON.parse(await readFile(catalogManifestPath, "utf8"));
   assert.equal(sourcePackage.version, manifest.version);
   assert.equal(catalogManifest.name, manifest.name);
   assert.equal(catalogManifest.version, manifest.version);
-  assert.equal(extension.engines.pluginApi, "^2.6.0");
-  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.6\.0"/u);
+  assert.equal(extension.engines.pluginApi, "^2.8.0");
+  assert.match(await readFile(sourcePreflightPath, "utf8"), /engines\.pluginApi !== "\^2\.8\.0"/u);
   assert.deepEqual(Object.keys(extension.permissions).sort(), [
     "mcp.servers.register",
     "native.execute",
@@ -57,13 +57,17 @@ async function verifyManifestContributions(): Promise<void> {
     "onSettingsPage:traffic",
     "onWorkspaceTool:request-detail",
     "onWorkspaceTool:traffic",
+    "onWorkspaceTool:traffic-host",
     "onWorkspaceTool:traffic-replay",
   ]);
   assert.deepEqual(Object.keys(extension.contributes.workspaceTools).sort(), [
-    "request-detail", "traffic", "traffic-replay",
+    "request-detail", "traffic", "traffic-host", "traffic-replay",
   ]);
   assert.equal(extension.contributes.workspaceTools.traffic.scope, "session");
   assert.equal(extension.contributes.workspaceTools.traffic.launchable, true);
+  // The overview opens this one per host, so each host needs its own tab.
+  assert.equal(extension.contributes.workspaceTools["traffic-host"].policy, "entity-singleton");
+  assert.equal(extension.contributes.workspaceTools["traffic-host"].launchable, false);
   assert.equal(extension.contributes.workspaceTools["traffic-replay"].scope, "entity");
   assert.equal(extension.contributes.workspaceTools["traffic-replay"].launchable, false);
   assert.equal(extension.contributes.workspaceTools["request-detail"].scope, "entity");

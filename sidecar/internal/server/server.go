@@ -15,7 +15,7 @@ import (
 
 const (
 	ServerName = "xsec-traffic-mcp"
-	Version    = "2.5.0"
+	Version    = "2.6.0"
 
 	// HostTimeout covers a replay to a slow target; Desktop ends a longRunning tool call after 180 seconds.
 	HostTimeout = 170 * time.Second

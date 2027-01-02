@@ -31,6 +31,11 @@ export function defaultFilterSettings(): FilterSettings {
   };
 }
 
+/** Filter that shows every flow; the per-host view starts here so its rows match the overview count. */
+export function allTypesFilterSettings(): FilterSettings {
+  return { ...defaultFilterSettings(), mimeCategories: [...MIME_CATEGORIES] };
+}
+
 /** Normalize a delimited extension field into a unique lowercase list. */
 export function extensionList(value: string): string[] {
   const unique = new Set<string>();

@@ -129,6 +129,39 @@ const REPLAY_CTX = {
 };
 const SETTINGS_CTX = { kind: "settings-page", settings: { id: "traffic", page: "traffic" } };
 
+const HOST_CTX = {
+  kind: "workspace-tool", visible: true, surface: { bindingRevision: "rev-1" },
+  tool: { id: "host-1", kind: "traffic-host", title: "抓包流量", entityId: "alpha.example" },
+  workspace: { mode: "interactive", dock: "side" },
+};
+
+type ListFilter = { host?: string; mimeCategories: string[]; search: { term: string } | null };
+
+test("real Chrome: the per-host view shows every type and keeps the host on each list request", async () => {
+  const { handleRpc } = createRpcBackend();
+  const filters: ListFilter[] = [];
+  const chrome = await openTrafficChrome((method, params) => {
+    if (method === "host.net.proxy.traffic.list") filters.push((params as { filter: ListFilter }).filter);
+    return handleRpc(method, params);
+  });
+  try {
+    await chrome.evalPage(`globalThis.__trafficTest.mount(${JSON.stringify(HOST_CTX)})`);
+    await waitFor(() => chrome.evalPage<boolean>(`document.querySelector(".traffic-host")?.textContent === "alpha.example" && document.querySelectorAll("tbody tr").length === 1`), "host view");
+    assert.equal(filters[0].host, "alpha.example");
+    // The saved default filter hides images and styles; this view must not.
+    assert.equal(filters[0].mimeCategories.length, 8);
+    await chrome.evalPage(`(() => {
+      const input = document.querySelector(".traffic-search input");
+      input.value = "login";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await waitFor(async () => filters.some((filter) => filter.search?.term === "login"), "search request");
+    assert.deepEqual([...new Set(filters.map((filter) => filter.host))], ["alpha.example"]);
+  } finally {
+    await chrome.close();
+  }
+});
+
 test("real Chrome: traffic workbench restores page cursor, selection and pane tabs across recycle", async () => {
   const { handleRpc } = createRpcBackend();
   const chrome = await openTrafficChrome(handleRpc);

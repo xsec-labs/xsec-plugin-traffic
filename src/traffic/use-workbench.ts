@@ -36,7 +36,7 @@ function paginationActions(state: WorkbenchState) {
 }
 
 /** Debounce only search fields before constructing the traffic request filter. */
-function useRequestFilter(filter: FilterSettings) {
+function useRequestFilter(filter: FilterSettings, trafficHost?: string) {
   const search = useMemo(() => ({
     searchTerm: filter.searchTerm,
     searchRegex: filter.searchRegex,
@@ -44,8 +44,11 @@ function useRequestFilter(filter: FilterSettings) {
     searchNegative: filter.searchNegative,
   }), [filter.searchTerm, filter.searchRegex, filter.searchCaseSensitive, filter.searchNegative]);
   const debouncedSearch = useDebounced(search, FILTER_DELAY_MS);
-  return useMemo(() => filterInput({ ...filter, ...debouncedSearch }), [
-    debouncedSearch, filter.onlyInScope, filter.hideWithoutResponse, filter.onlyParameterized,
+  return useMemo(() => ({
+    ...filterInput({ ...filter, ...debouncedSearch }),
+    ...(trafficHost ? { host: trafficHost } : {}),
+  }), [
+    trafficHost, debouncedSearch, filter.onlyInScope, filter.hideWithoutResponse, filter.onlyParameterized,
     filter.mimeCategories, filter.statusClasses, filter.sources, filter.showOnlyExtensionsEnabled,
     filter.showOnlyExtensionsText, filter.hideExtensionsEnabled, filter.hideExtensionsText,
   ]);
@@ -83,10 +86,10 @@ function buildTrafficSnapshot(state: WorkbenchState): TrafficViewState {
 }
 
 /** Compose traffic loading, filters, pagination, tools, and reference actions. */
-export function useWorkbench(host: PluginHost, context: WorkspaceToolContext, registerSerializer?: RegisterSerializer) {
+export function useWorkbench(host: PluginHost, context: WorkspaceToolContext, registerSerializer?: RegisterSerializer, trafficHost?: string) {
   const initialState = useMemo(() => readTrafficViewState(host), [host]);
   const state = useWorkbenchState(initialState);
-  const requestFilter = useRequestFilter(state.filter);
+  const requestFilter = useRequestFilter(state.filter, trafficHost);
   const applyFilter = useCallback((value: FilterSettings) => {
     if (sameFilterSettings(value, state.filter)) return;
     state.setFilter(value);
@@ -97,7 +100,7 @@ export function useWorkbench(host: PluginHost, context: WorkspaceToolContext, re
     state.setPaneTabs((current) => current[pane] === mode ? current : { ...current, [pane]: mode });
   }, []);
   state.cursorRef.current = state.cursor;
-  useSettingsEffect({ host, state });
+  useSettingsEffect({ host, state, allTypes: trafficHost !== undefined });
   useTrafficListEffect({ host, visible: context.visible, state, filter: requestFilter });
   useTrafficDetailEffect({ host, visible: context.visible, state });
   useTrafficEvents({ host, visible: context.visible, state });
