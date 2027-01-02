@@ -47,6 +47,8 @@ export type TrafficFilter = {
   sources: TrafficSource[];
   search: { term: string; regex: boolean; caseSensitive: boolean; negative: boolean } | null;
   extensions: { showOnlyEnabled: boolean; showOnly: string[]; hideEnabled: boolean; hide: string[] };
+  /** Exact host, case-insensitive (Plugin API 2.8.0). */
+  host?: string;
 };
 
 export type FilterSettings = {

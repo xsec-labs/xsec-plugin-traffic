@@ -25,8 +25,9 @@ function pageSummary(model: WorkbenchModel): string {
 }
 
 /** Render the traffic toolbar component. */
-function TrafficToolbar({ model }: { model: WorkbenchModel }) {
-  return <header className="traffic-toolbar">
+function TrafficToolbar({ model, trafficHost }: { model: WorkbenchModel; trafficHost?: string }) {
+  return <header className={trafficHost ? "traffic-toolbar has-host" : "traffic-toolbar"}>
+    {trafficHost ? <span className="traffic-host" title={trafficHost}>{trafficHost}</span> : null}
     <label className="traffic-search"><span className="sr-only">搜索当前会话流量</span><Icon name="search" /><input className="x-input" disabled={!model.defaults} value={model.filter.searchTerm} placeholder="搜索方法、主机、URL、状态码或 MIME" onInput={(event) => model.applyFilter({ ...model.filter, searchTerm: event.currentTarget.value })} /></label>
     <div className="traffic-filter-button"><Button icon="filter" disabled={!model.defaults} onClick={() => model.setFilterOpen(true)}>筛选</Button><FilterCount count={model.activeFilters} /></div>
     <div className="traffic-scope"><span>仅当前会话</span><code>宿主已绑定</code><em>{pageSummary(model)}</em></div>
@@ -60,10 +61,11 @@ function TrafficAlerts({ model }: { model: WorkbenchModel }) {
 }
 
 /** Render the traffic table area component. */
-function TrafficTableArea({ model }: { model: WorkbenchModel }) {
+function TrafficTableArea({ model, trafficHost }: { model: WorkbenchModel; trafficHost?: string }) {
   if (model.loading && !model.rows.length) return <div className="traffic-table-wrap"><Spinner label="正在读取当前会话流量…" /></div>;
   if (showTrafficEmpty(model.error, model.listError, model.rows.length)) {
-    const empty = model.activeFilters ? "没有符合筛选条件的流量" : "当前会话暂无抓包流量";
+    const none = trafficHost ? "当前会话暂无这个主机的流量" : "当前会话暂无抓包流量";
+    const empty = model.activeFilters ? "没有符合筛选条件的流量" : none;
     return <div className="traffic-table-wrap"><EmptyState>{empty}</EmptyState></div>;
   }
   return <div ref={model.tableWrapRef} className="traffic-table-wrap" onScroll={model.handleTableScroll}><FlowTable rows={model.rows} page={model.page} selectedId={model.selectedId} onSelect={model.setSelectedId} onOpen={model.openDetail} /></div>;
@@ -131,16 +133,18 @@ function FilterOverlay({ model }: { model: WorkbenchModel }) {
 }
 
 /** Render the workbench component. */
-export function Workbench({ host, context, registerSerializer }: {
+export function Workbench({ host, context, registerSerializer, trafficHost }: {
   host: PluginHost;
   context: WorkspaceToolContext;
+  /** Show only this host's flows; the filter dialog cannot remove it. */
+  trafficHost?: string;
   registerSerializer?: RegisterSerializer;
 }) {
-  const model = useWorkbench(host, context, registerSerializer);
+  const model = useWorkbench(host, context, registerSerializer, trafficHost);
   return <section ref={model.workbenchRef} className="traffic-workbench" aria-label="当前会话抓包流量" style={{ "--traffic-list-height": `${model.listHeight}px` }}>
-    <TrafficToolbar model={model} />
+    <TrafficToolbar model={model} trafficHost={trafficHost} />
     <TrafficAlerts model={model} />
-    <TrafficTableArea model={model} />
+    <TrafficTableArea model={model} trafficHost={trafficHost} />
     <div className="traffic-resizer" role="separator" aria-label="调整流量列表与报文详情高度" aria-orientation="horizontal" aria-valuemin={160} aria-valuenow={Math.round(model.listHeight)} onPointerDown={model.resizeList} />
     <DetailToolbar model={model} />
     <DetailArea model={model} />
